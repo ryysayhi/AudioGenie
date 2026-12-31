@@ -1,0 +1,62 @@
+{
+  "CosyVoice2-0.5B/llm.pt": {
+    "size": 2023316821,
+    "sha256": "b144ef55b51ce8cfb79a73c90dbba0bdaba4e451c0ebcfab20f769264f84a608"
+  },
+  "CosyVoice2-0.5B/flow.pt": {
+    "size": 450575567,
+    "sha256": "ff4c2f867674411e0a08cee702996df13fa67c1cd864c06108da88d16d088541"
+  },
+  "CosyVoice2-0.5B/hift.pt": {
+    "size": 83390254,
+    "sha256": "3386cc880324d4e98e05987b99107f49e40ed925b8ecc87c1f4939432d429879"
+  },
+  "CosyVoice2-0.5B/speech_tokenizer_v2.onnx": {
+    "size": 496082973,
+    "sha256": "d43342aa12163a80bf07bffb94c9de2e120a8df2f9917cd2f642e7f4219c6f71"
+  },
+  "CosyVoice2-0.5B/campplus.onnx": {
+    "size": 28303423,
+    "sha256": "a6ac6a63997761ae2997373e2ee1c47040854b4b759ea41ec48e4e42df0f4d73"
+  },
+  "CosyVoice2-0.5B/cosyvoice2.yaml": {
+    "size": 7330,
+    "git_blob": "bc19267bbfd373c9a760b7667a74349ddd487db1"
+  },
+  "CosyVoice2-0.5B/configuration.json": {
+    "size": 47,
+    "git_blob": "5e812fae901c12933ac69ebf3eb79d0eb49bbab4"
+  },
+  "CosyVoice2-0.5B/config.json": {
+    "size": 2,
+    "git_blob": "9e26dfeeb6e641a33dae4961196235bdb965b21b"
+  },
+  "CosyVoice2-0.5B/README.md": {
+    "size": 12073,
+    "git_blob": "797ae0f468d2e7b0546449982f4a446e7b236ced"
+  },
+  "CosyVoice2-0.5B/CosyVoice-BlankEN/config.json": {
+    "size": 659,
+    "git_blob": "463b055262b6c66c4629a74a4b300bfe2ed31d3c"
+  },
+  "CosyVoice2-0.5B/CosyVoice-BlankEN/generation_config.json": {
+    "size": 242,
+    "git_blob": "dfc11073787daf1b0f9c0f1499487ab5f4c93738"
+  },
+  "CosyVoice2-0.5B/CosyVoice-BlankEN/merges.txt": {
+    "size": 1402109,
+    "git_blob": "90d3d82d027eadcc6a5e77c38eb82d43fc51b53b"
+  },
+  "CosyVoice2-0.5B/CosyVoice-BlankEN/model.safetensors": {
+    "size": 988097824,
+    "sha256": "130282af0dfa9fe5840737cc49a0d339d06075f83c5a315c3372c9a0740d0b96"
+  },
+  "CosyVoice2-0.5B/CosyVoice-BlankEN/tokenizer_config.json": {
+    "size": 1287,
+    "git_blob": "ff55d7b9eb1384e5d4d7e75dc0f564c1a8833d6e"
+  },
+  "CosyVoice2-0.5B/CosyVoice-BlankEN/vocab.json": {
+    "size": 2776833,
+    "git_blob": "4783fe10ac3adce15ac8f358ef5462739852c569"
+  }
+}

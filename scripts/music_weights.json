@@ -1,0 +1,230 @@
+[
+  {
+    "file": "DiffRhythm-1_2/LICENSE",
+    "size": 11357,
+    "url": "https://huggingface.co/ASLP-lab/DiffRhythm-1_2/resolve/185bdeb80541b9260d266c5f041859017441f307/LICENSE",
+    "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+  },
+  {
+    "file": "DiffRhythm-1_2/cfm_model.pt",
+    "size": 2218709125,
+    "url": "https://huggingface.co/ASLP-lab/DiffRhythm-1_2/resolve/185bdeb80541b9260d266c5f041859017441f307/cfm_model.pt",
+    "sha256": "3e819b317ce2cf1fb22f386d74f351b697204ec1f57f03edfe50dbca71cf0768"
+  },
+  {
+    "file": "DiffRhythm-1_2/config.json",
+    "size": 247,
+    "url": "https://huggingface.co/ASLP-lab/DiffRhythm-1_2/resolve/185bdeb80541b9260d266c5f041859017441f307/config.json",
+    "sha256": "e04d3c78b48a102c81c1a7fc88183cb15956e6635ad39b58e258f0c3763d9667"
+  },
+  {
+    "file": "DiffRhythm-vae/LICENSE.md",
+    "size": 11852,
+    "url": "https://huggingface.co/ASLP-lab/DiffRhythm-vae/resolve/74e2afacfd91dd1b96662c96dcef763c1258768b/LICENSE.md",
+    "sha256": "d6f6b1a4dce5c852bd6d7d9482d002baf0ccdb71e662250b73be9eec8764ee8d"
+  },
+  {
+    "file": "DiffRhythm-vae/vae_config.json",
+    "size": 3607,
+    "url": "https://huggingface.co/ASLP-lab/DiffRhythm-vae/resolve/74e2afacfd91dd1b96662c96dcef763c1258768b/vae_config.json",
+    "sha256": "56a478261e94359d51c91d627745c4a4775e85495f6d48a7c2201cdf54fb4bce"
+  },
+  {
+    "file": "DiffRhythm-vae/vae_model.pt",
+    "size": 624520127,
+    "url": "https://huggingface.co/ASLP-lab/DiffRhythm-vae/resolve/74e2afacfd91dd1b96662c96dcef763c1258768b/vae_model.pt",
+    "sha256": "712693f27299937c6ccf1a6d6f1d9b45c7c8c11210d3b0cbb0f36181465ba29f"
+  },
+  {
+    "file": "MuQ-MuLan-large/config.json",
+    "size": 847,
+    "url": "https://huggingface.co/OpenMuQ/MuQ-MuLan-large/resolve/2e01c796b71dca71b45251384c04cd7b237c9020/config.json",
+    "sha256": "8fefc545ef87ecd9bcde7417dd03464370c48c321f36dcff20266a752079e468"
+  },
+  {
+    "file": "MuQ-MuLan-large/pytorch_model.bin",
+    "size": 2653954401,
+    "url": "https://huggingface.co/OpenMuQ/MuQ-MuLan-large/resolve/2e01c796b71dca71b45251384c04cd7b237c9020/pytorch_model.bin",
+    "sha256": "d42ae3f7cb9b66759ee0089ddc70e2f28b130c2d8ba621457358272d32dd0444"
+  },
+  {
+    "file": "MuQ-large-msd-iter/config.json",
+    "size": 3133,
+    "url": "https://huggingface.co/OpenMuQ/MuQ-large-msd-iter/resolve/0562a57814f6f8bbd9fdea0a25921a2fce1a841a/config.json",
+    "sha256": "237335ee27d8fb951ce778701a12a79e06c51ae636dd786f97e45f51ce532543"
+  },
+  {
+    "file": "MuQ-large-msd-iter/model.safetensors",
+    "size": 1333825096,
+    "url": "https://huggingface.co/OpenMuQ/MuQ-large-msd-iter/resolve/0562a57814f6f8bbd9fdea0a25921a2fce1a841a/model.safetensors",
+    "sha256": "273febab2be02872c37d2c37e48a9d6c52c1c9392f3eeeabd498efa281ccb7a6"
+  },
+  {
+    "file": "musicgen-small/config.json",
+    "size": 7866,
+    "url": "https://huggingface.co/facebook/musicgen-small/resolve/4c8334b02c6ec4e8664a91979669a501ec497792/config.json",
+    "sha256": "36bba569a817511fa54ddd1c42b157c24c8f6a178b7b85484d7475e71ce30f6d"
+  },
+  {
+    "file": "musicgen-small/generation_config.json",
+    "size": 224,
+    "url": "https://huggingface.co/facebook/musicgen-small/resolve/4c8334b02c6ec4e8664a91979669a501ec497792/generation_config.json",
+    "sha256": "3126e10627aad71cce75772137b1043bae6a066751f0aaebf7a1ba440a5fc3c4"
+  },
+  {
+    "file": "musicgen-small/model.safetensors",
+    "size": 2364427288,
+    "url": "https://huggingface.co/facebook/musicgen-small/resolve/4c8334b02c6ec4e8664a91979669a501ec497792/model.safetensors",
+    "sha256": "1bdc99d43eb6c775967df24b65b0a9f847c0907e95664698d93b5a1c35f5090d"
+  },
+  {
+    "file": "musicgen-small/preprocessor_config.json",
+    "size": 275,
+    "url": "https://huggingface.co/facebook/musicgen-small/resolve/4c8334b02c6ec4e8664a91979669a501ec497792/preprocessor_config.json",
+    "sha256": "3f820c9214aed413cde1d72fe2bed2f5ce5e5929d4ac2cc12bfddaf0ba0b8465"
+  },
+  {
+    "file": "musicgen-small/special_tokens_map.json",
+    "size": 2201,
+    "url": "https://huggingface.co/facebook/musicgen-small/resolve/4c8334b02c6ec4e8664a91979669a501ec497792/special_tokens_map.json",
+    "sha256": "5c87151ef0f72a99d1f766a4c418bd2a1f90aaa30a8e22fe5eca9641daebb64f"
+  },
+  {
+    "file": "musicgen-small/spiece.model",
+    "size": 791656,
+    "url": "https://huggingface.co/facebook/musicgen-small/resolve/4c8334b02c6ec4e8664a91979669a501ec497792/spiece.model",
+    "sha256": "d60acb128cf7b7f2536e8f38a5b18a05535c9e14c7a355904270e15b0945ea86"
+  },
+  {
+    "file": "musicgen-small/tokenizer.json",
+    "size": 2422095,
+    "url": "https://huggingface.co/facebook/musicgen-small/resolve/4c8334b02c6ec4e8664a91979669a501ec497792/tokenizer.json",
+    "sha256": "5f0ed8ab5b8cfa9812bb73752f1d80c292e52bcf5a87a144dc9ab2d251056cbb"
+  },
+  {
+    "file": "musicgen-small/tokenizer_config.json",
+    "size": 2366,
+    "url": "https://huggingface.co/facebook/musicgen-small/resolve/4c8334b02c6ec4e8664a91979669a501ec497792/tokenizer_config.json",
+    "sha256": "88922cb67999604f60f3176db748b20975efc9ea7f72d5c80211be02d93c3b92"
+  },
+  {
+    "file": "xlm-roberta-base/config.json",
+    "size": 615,
+    "url": "https://huggingface.co/FacebookAI/xlm-roberta-base/resolve/e73636d4f797dec63c3081bb6ed5c7b0bb3f2089/config.json",
+    "sha256": "d66ed8cd4f2a93b358c245e50736fa389ed4f35c0bae7aad0b32abb20c62b579"
+  },
+  {
+    "file": "xlm-roberta-base/model.safetensors",
+    "size": 1115567652,
+    "url": "https://huggingface.co/FacebookAI/xlm-roberta-base/resolve/e73636d4f797dec63c3081bb6ed5c7b0bb3f2089/model.safetensors",
+    "sha256": "6fd4797bc397c3b8b55d6bb5740366b57e6a3ce91c04c77f22aafc0c128e6feb"
+  },
+  {
+    "file": "xlm-roberta-base/sentencepiece.bpe.model",
+    "size": 5069051,
+    "url": "https://huggingface.co/FacebookAI/xlm-roberta-base/resolve/e73636d4f797dec63c3081bb6ed5c7b0bb3f2089/sentencepiece.bpe.model",
+    "sha256": "cfc8146abe2a0488e9e2a0c56de7952f7c11ab059eca145a0a727afce0db2865"
+  },
+  {
+    "file": "xlm-roberta-base/tokenizer.json",
+    "size": 9096718,
+    "url": "https://huggingface.co/FacebookAI/xlm-roberta-base/resolve/e73636d4f797dec63c3081bb6ed5c7b0bb3f2089/tokenizer.json",
+    "sha256": "a898ea75433890f6610f4e470b8ebeb0c21dce5c8dd61f892eb09eb5919d2e2c"
+  },
+  {
+    "file": "xlm-roberta-base/tokenizer_config.json",
+    "size": 25,
+    "url": "https://huggingface.co/FacebookAI/xlm-roberta-base/resolve/e73636d4f797dec63c3081bb6ed5c7b0bb3f2089/tokenizer_config.json",
+    "sha256": "994f46754c5bf4014f1aa92d34b1374319c3a6b3f702105cd5b742beaecd18ce"
+  },
+  {
+    "file": "InspireMusic-Base/LICENSE.txt",
+    "size": 11357,
+    "url": "https://modelscope.cn/models/iic/InspireMusic/resolve/master/LICENSE.txt",
+    "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+  },
+  {
+    "file": "InspireMusic-Base/config.json",
+    "size": 659,
+    "url": "https://modelscope.cn/models/iic/InspireMusic/resolve/master/config.json",
+    "sha256": "168aa1bd401abc3bc262ba15ba4e499627a8b4e006e9d050b47c22de20660185"
+  },
+  {
+    "file": "InspireMusic-Base/configuration.json",
+    "size": 27,
+    "url": "https://modelscope.cn/models/iic/InspireMusic/resolve/master/configuration.json",
+    "sha256": "05929da9452e80dedc57e4df857ea95415a117912c9480744282d698ba0010be"
+  },
+  {
+    "file": "InspireMusic-Base/flow.pt",
+    "size": 306402045,
+    "url": "https://modelscope.cn/models/iic/InspireMusic/resolve/master/flow.pt",
+    "sha256": "274801d494a510956c58c0cfea56d20b790265be1574618fc68b296d82971985"
+  },
+  {
+    "file": "InspireMusic-Base/generation_config.json",
+    "size": 242,
+    "url": "https://modelscope.cn/models/iic/InspireMusic/resolve/master/generation_config.json",
+    "sha256": "e558847a8b4402616f1273797b015104dc266fe4b520056fca88823ba8f8ebe6"
+  },
+  {
+    "file": "InspireMusic-Base/inspiremusic.yaml",
+    "size": 5817,
+    "url": "https://modelscope.cn/models/iic/InspireMusic/resolve/master/inspiremusic.yaml",
+    "sha256": "940493a4187d09e7b17e7e159135932052f0ab069a9e8d7db7c9c57895d2f87e"
+  },
+  {
+    "file": "InspireMusic-Base/llm.pt",
+    "size": 2006352049,
+    "url": "https://modelscope.cn/models/iic/InspireMusic/resolve/master/llm.pt",
+    "sha256": "97a9ceabe2d6ccdbaef154aedb85c2c6cfc71fe309bb31c9b911b742a7424553"
+  },
+  {
+    "file": "InspireMusic-Base/merges.txt",
+    "size": 946577,
+    "url": "https://modelscope.cn/models/iic/InspireMusic/resolve/master/merges.txt",
+    "sha256": "7311febff87d7b4a78c3543f6ef06e8ef5f6baa25c1fdbb134851aa868588ad3"
+  },
+  {
+    "file": "InspireMusic-Base/model.safetensors",
+    "size": 988097824,
+    "url": "https://modelscope.cn/models/iic/InspireMusic/resolve/master/model.safetensors",
+    "sha256": "130282af0dfa9fe5840737cc49a0d339d06075f83c5a315c3372c9a0740d0b96"
+  },
+  {
+    "file": "InspireMusic-Base/music_tokenizer/config.json",
+    "size": 882,
+    "url": "https://modelscope.cn/models/iic/InspireMusic/resolve/master/music_tokenizer/config.json",
+    "sha256": "1e6d6740d8ee6c18b59e322d407cd7bcdc9936054271d2f4d49dd7e5f6c5d181"
+  },
+  {
+    "file": "InspireMusic-Base/music_tokenizer/model.pt",
+    "size": 537087507,
+    "url": "https://modelscope.cn/models/iic/InspireMusic/resolve/master/music_tokenizer/model.pt",
+    "sha256": "ba71efdc50378baf9776d607eb11566907c3810e6f221c316719c02591135626"
+  },
+  {
+    "file": "InspireMusic-Base/tokenizer_config.json",
+    "size": 1287,
+    "url": "https://modelscope.cn/models/iic/InspireMusic/resolve/master/tokenizer_config.json",
+    "sha256": "482bd979881423375ca5414e4e0d94cd7c5349dbb17fffd46b4d36d71e62a1bc"
+  },
+  {
+    "file": "InspireMusic-Base/vocab.json",
+    "size": 2776833,
+    "url": "https://modelscope.cn/models/iic/InspireMusic/resolve/master/vocab.json",
+    "sha256": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910"
+  },
+  {
+    "file": "InspireMusic-Base/wavtokenizer/config.yaml",
+    "size": 4123,
+    "url": "https://modelscope.cn/models/iic/InspireMusic/resolve/master/wavtokenizer/config.yaml",
+    "sha256": "ba4ea53468bc6db25f43847163e11ddfaed71d67320cf619433612d8e1b5a4f3"
+  },
+  {
+    "file": "InspireMusic-Base/wavtokenizer/model.pt",
+    "size": 1754883448,
+    "url": "https://modelscope.cn/models/iic/InspireMusic/resolve/master/wavtokenizer/model.pt",
+    "sha256": "65dc00edbd293c0b4de81045648688207e5e69f1c32025beaaba0eb273fa851c"
+  }
+]

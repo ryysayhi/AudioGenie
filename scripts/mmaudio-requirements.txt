@@ -1,0 +1,17 @@
+# Python 3.10. Install the matching Torch, TorchVision and TorchAudio trio first.
+# This worker can share the local Omni environment.
+av==14.2.0
+colorlog==6.10.1
+einops==0.8.1
+ftfy==6.3.1
+huggingface-hub==1.13.0
+librosa==0.11.0
+numpy==2.2.6
+omegaconf==2.3.0
+open_clip_torch==2.32.0
+pillow==11.2.1
+requests==2.32.3
+scipy==1.15.3
+soundfile==0.13.1
+timm==1.0.15
+torchdiffeq==0.2.5

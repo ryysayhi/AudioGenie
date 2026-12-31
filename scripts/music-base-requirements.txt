@@ -1,0 +1,10 @@
+# Python 3.12, with Torch and TorchAudio 2.8.0 installed first.
+# MusicGen can run with this file alone. See docs/Music.md for the other workers.
+huggingface-hub==0.34.4
+librosa==0.11.0
+numpy==1.26.4
+protobuf==5.29.6
+sentencepiece==0.2.3
+soundfile==0.13.1
+tokenizers==0.22.0
+transformers==4.56.1

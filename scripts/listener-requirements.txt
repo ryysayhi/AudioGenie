@@ -1,0 +1,11 @@
+# Python 3.10. Install the matching Torch, TorchVision and TorchAudio trio first.
+# The reference listener used this Transformers checkout (5.6.0.dev0).
+transformers @ git+https://github.com/huggingface/transformers.git@947eff6e756ff5b9a1605ac3a7869bae91e1c97c
+huggingface-hub==1.13.0
+tokenizers==0.22.2
+accelerate==1.13.0
+numpy==2.2.6
+scipy==1.15.3
+librosa==0.11.0
+soundfile==0.13.1
+pillow==11.2.1

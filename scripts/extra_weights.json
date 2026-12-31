@@ -1,0 +1,176 @@
+[
+  {
+    "file": "Auffusion/condition_adapter_0/condition_adapter.pt",
+    "url": "https://huggingface.co/auffusion/auffusion/resolve/211aeb853fe565a306bb164d1227505e70558529/condition_adapter_0/condition_adapter.pt",
+    "size": 2370267,
+    "sha256": "0b6ec4ab407ecb8ff31fc5d5c77baa25585bda1ed93575699f1acb778935bb58"
+  },
+  {
+    "file": "Auffusion/condition_adapter_0/config.json",
+    "url": "https://huggingface.co/auffusion/auffusion/resolve/211aeb853fe565a306bb164d1227505e70558529/condition_adapter_0/config.json",
+    "size": 311,
+    "sha256": null
+  },
+  {
+    "file": "Auffusion/condition_config.json",
+    "url": "https://huggingface.co/auffusion/auffusion/resolve/211aeb853fe565a306bb164d1227505e70558529/condition_config.json",
+    "size": 351,
+    "sha256": null
+  },
+  {
+    "file": "Auffusion/feature_extractor/preprocessor_config.json",
+    "url": "https://huggingface.co/auffusion/auffusion/resolve/211aeb853fe565a306bb164d1227505e70558529/feature_extractor/preprocessor_config.json",
+    "size": 518,
+    "sha256": null
+  },
+  {
+    "file": "Auffusion/scheduler/scheduler_config.json",
+    "url": "https://huggingface.co/auffusion/auffusion/resolve/211aeb853fe565a306bb164d1227505e70558529/scheduler/scheduler_config.json",
+    "size": 374,
+    "sha256": null
+  },
+  {
+    "file": "Auffusion/text_encoder_0/config.json",
+    "url": "https://huggingface.co/auffusion/auffusion/resolve/211aeb853fe565a306bb164d1227505e70558529/text_encoder_0/config.json",
+    "size": 617,
+    "sha256": null
+  },
+  {
+    "file": "Auffusion/text_encoder_0/merges.txt",
+    "url": "https://huggingface.co/auffusion/auffusion/resolve/211aeb853fe565a306bb164d1227505e70558529/text_encoder_0/merges.txt",
+    "size": 524619,
+    "sha256": null
+  },
+  {
+    "file": "Auffusion/text_encoder_0/pytorch_model.bin",
+    "url": "https://huggingface.co/auffusion/auffusion/resolve/211aeb853fe565a306bb164d1227505e70558529/text_encoder_0/pytorch_model.bin",
+    "size": 492306077,
+    "sha256": "5a536a73223d0aad893fd29e3b6095ac9b71ba6dafcb799c88f0abb4f173931f"
+  },
+  {
+    "file": "Auffusion/text_encoder_0/special_tokens_map.json",
+    "url": "https://huggingface.co/auffusion/auffusion/resolve/211aeb853fe565a306bb164d1227505e70558529/text_encoder_0/special_tokens_map.json",
+    "size": 472,
+    "sha256": null
+  },
+  {
+    "file": "Auffusion/text_encoder_0/tokenizer_config.json",
+    "url": "https://huggingface.co/auffusion/auffusion/resolve/211aeb853fe565a306bb164d1227505e70558529/text_encoder_0/tokenizer_config.json",
+    "size": 737,
+    "sha256": null
+  },
+  {
+    "file": "Auffusion/text_encoder_0/vocab.json",
+    "url": "https://huggingface.co/auffusion/auffusion/resolve/211aeb853fe565a306bb164d1227505e70558529/text_encoder_0/vocab.json",
+    "size": 1059962,
+    "sha256": null
+  },
+  {
+    "file": "Auffusion/unet/config.json",
+    "url": "https://huggingface.co/auffusion/auffusion/resolve/211aeb853fe565a306bb164d1227505e70558529/unet/config.json",
+    "size": 1856,
+    "sha256": null
+  },
+  {
+    "file": "Auffusion/unet/diffusion_pytorch_model.bin",
+    "url": "https://huggingface.co/auffusion/auffusion/resolve/211aeb853fe565a306bb164d1227505e70558529/unet/diffusion_pytorch_model.bin",
+    "size": 3438366373,
+    "sha256": "87ba06fc87106a7785e2c1a1a9a7a52892a18de93609b8c13dcdd30d9a53ee3c"
+  },
+  {
+    "file": "Auffusion/vae/config.json",
+    "url": "https://huggingface.co/auffusion/auffusion/resolve/211aeb853fe565a306bb164d1227505e70558529/vae/config.json",
+    "size": 577,
+    "sha256": null
+  },
+  {
+    "file": "Auffusion/vae/diffusion_pytorch_model.bin",
+    "url": "https://huggingface.co/auffusion/auffusion/resolve/211aeb853fe565a306bb164d1227505e70558529/vae/diffusion_pytorch_model.bin",
+    "size": 334712113,
+    "sha256": "c02e0c7c263a4c0630ca3a72380ff55b9e38e0ab41d64dff7bf620a58342bc75"
+  },
+  {
+    "file": "Auffusion/vocoder/config.json",
+    "url": "https://huggingface.co/auffusion/auffusion/resolve/211aeb853fe565a306bb164d1227505e70558529/vocoder/config.json",
+    "size": 762,
+    "sha256": null
+  },
+  {
+    "file": "Auffusion/vocoder/vocoder.pt",
+    "url": "https://huggingface.co/auffusion/auffusion/resolve/211aeb853fe565a306bb164d1227505e70558529/vocoder/vocoder.pt",
+    "size": 54808625,
+    "sha256": "d71bb8ec87c21902175cb0f918e739789ec085663ed0f8ebd2f20adba4d5b5af"
+  },
+  {
+    "file": "FireRedTTS/fireredtts_gpt.pt",
+    "url": "https://huggingface.co/FireRedTeam/FireRedTTS/resolve/2447325dc4dade22b945c22284e8db0223125a07/fireredtts_gpt.pt",
+    "size": 2121790142,
+    "sha256": "ffc742e20e73a8c25e4689f2cfceb43e9f12bf9a462ec34032f00b070ed2de0d"
+  },
+  {
+    "file": "FireRedTTS/fireredtts_speaker.bin",
+    "url": "https://huggingface.co/FireRedTeam/FireRedTTS/resolve/2447325dc4dade22b945c22284e8db0223125a07/fireredtts_speaker.bin",
+    "size": 29568076,
+    "sha256": "19ec4f00ea685b7770d8a458e38581dc4be3cf415a8901838ec3583bfd790df8"
+  },
+  {
+    "file": "FireRedTTS/fireredtts_token2wav.pt",
+    "url": "https://huggingface.co/FireRedTeam/FireRedTTS/resolve/2447325dc4dade22b945c22284e8db0223125a07/fireredtts_token2wav.pt",
+    "size": 941007385,
+    "sha256": "a8866ec152d20f471911583170d3709c009580171fbbdbf80e6fadebfe155002"
+  },
+  {
+    "file": "AudioSR/pytorch_model.bin",
+    "url": "https://huggingface.co/haoheliu/audiosr_basic/resolve/74a47f49061a1e788e968cc43ad45c0b6243f37d/pytorch_model.bin",
+    "size": 6178189563,
+    "sha256": "8a3506b9619ed32435ce2c115604750c7bddb5ad8502be7b1a3131bde878aa01"
+  },
+  {
+    "file": "AudioSep/checkpoint/audiosep_base_4M_steps.ckpt",
+    "url": "https://huggingface.co/spaces/Audio-AGI/AudioSep/resolve/0807a713283035d8b0d0628f1b8e3d6580459f7b/checkpoint/audiosep_base_4M_steps.ckpt",
+    "size": 1264844076,
+    "sha256": "f8cda01bfd0ebd141eef45d41db7a3ada23a56568465840d3cff04b8010ce82c"
+  },
+  {
+    "file": "AudioSep/checkpoint/music_speech_audioset_epoch_15_esc_89.98.pt",
+    "url": "https://huggingface.co/spaces/Audio-AGI/AudioSep/resolve/0807a713283035d8b0d0628f1b8e3d6580459f7b/checkpoint/music_speech_audioset_epoch_15_esc_89.98.pt",
+    "size": 2352471003,
+    "sha256": "51c68f12f9d7ea25fdaaccf741ec7f81e93ee594455410f3bca4f47f88d8e006"
+  },
+  {
+    "file": "AudioSep/roberta-base/config.json",
+    "url": "https://huggingface.co/FacebookAI/roberta-base/resolve/e2da8e2f811d1448a5b465c236feacd80ffbac7b/config.json",
+    "size": 481,
+    "sha256": null
+  },
+  {
+    "file": "AudioSep/roberta-base/merges.txt",
+    "url": "https://huggingface.co/FacebookAI/roberta-base/resolve/e2da8e2f811d1448a5b465c236feacd80ffbac7b/merges.txt",
+    "size": 456318,
+    "sha256": null
+  },
+  {
+    "file": "AudioSep/roberta-base/model.safetensors",
+    "url": "https://huggingface.co/FacebookAI/roberta-base/resolve/e2da8e2f811d1448a5b465c236feacd80ffbac7b/model.safetensors",
+    "size": 498818054,
+    "sha256": "5bde1d28afb363d0103324efeb5afc8b2b397fe5e04beabb9b1ef355255ade81"
+  },
+  {
+    "file": "AudioSep/roberta-base/tokenizer.json",
+    "url": "https://huggingface.co/FacebookAI/roberta-base/resolve/e2da8e2f811d1448a5b465c236feacd80ffbac7b/tokenizer.json",
+    "size": 1355863,
+    "sha256": null
+  },
+  {
+    "file": "AudioSep/roberta-base/tokenizer_config.json",
+    "url": "https://huggingface.co/FacebookAI/roberta-base/resolve/e2da8e2f811d1448a5b465c236feacd80ffbac7b/tokenizer_config.json",
+    "size": 25,
+    "sha256": null
+  },
+  {
+    "file": "AudioSep/roberta-base/vocab.json",
+    "url": "https://huggingface.co/FacebookAI/roberta-base/resolve/e2da8e2f811d1448a5b465c236feacd80ffbac7b/vocab.json",
+    "size": 898823,
+    "sha256": null
+  }
+]

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src data: blob:; img-src data: blob:; connect-src 'none'; base-uri 'none'">
+<title>AudioGenie · 多智能体生成回放</title><style>/*CSS*/</style></head>
+<body>
+<div id="loading">AudioGenie　正在加载离线回放… <noscript>请下载完整 HTML 文件，在支持 JavaScript 的浏览器中打开。</noscript></div>
+<div id="app" hidden>
+<aside><div class="brand"><svg width="32" height="32" viewBox="0 0 36 36" fill="none"><rect width="36" height="36" rx="11" fill="#aa91ff"/><path d="M7 17v4m5.5-9v13M18 7v22m5.5-16v10m5.5-7v4" stroke="#170e34" stroke-width="3.3" stroke-linecap="round"/></svg> AudioGenie</div>
+<div id="library"></div><div id="summary"></div></aside>
+<main>
+<header><div class="crumb"><b>AudioGenie</b><span> / </span>多智能体生成回放</div><div class="spacer"></div><button class="plain" id="diagnostics" data-a="audit"></button></header>
+<section id="heading"></section>
+<section class="studio">
+<div id="screen"><video id="video" playsinline controls preload="metadata"></video><div class="modes" id="modes"></div><button id="play" data-a="play" aria-label="播放视频"></button><div hidden id="mediaError"></div></div>
+<div id="timeline"></div>
+</section>
+<section id="flag"></section>
+<section id="process"><div id="steps"></div><div id="stage"></div></section>
+<footer id="foot"></footer></main></div>
+<dialog id="modal"><div class="dialogTop"><h2 id="modalTitle"></h2><button class="square plain" data-a="close" aria-label="关闭">✕</button></div><div id="modalBody"></div></dialog>
+<div id="toast" role="status"></div>
+<!--ASSETS-->
+<script>/*JS*/</script></body></html>

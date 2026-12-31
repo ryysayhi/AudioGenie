@@ -1,0 +1,10 @@
+{
+  "CosyVoice": ["FunAudioLLM/CosyVoice", "06becc8476ae40d1cb9afe8143e7311e650a301c"],
+  "Auffusion": ["happylittlecat2333/Auffusion", "f44233d1d0f6444653606b6189e090e999d79656"],
+  "AudioSep": ["Audio-AGI/AudioSep", "944583f18b84589dc965de3ad77525c945334252"],
+  "versatile_audio_super_resolution": ["haoheliu/versatile_audio_super_resolution", "d312fbab9f0e94087d9f2802d03cf184353cc805"],
+  "FireRedTTS": ["FireRedTeam/FireRedTTS", "3c1fb92c25919996a6d16af3d740dc1d4181a8c9"],
+  "MMAudio": ["hkchengrex/MMAudio", "974010a026c731054592d8f777218bd9d85a6c24"],
+  "FunMusic": ["QwenAudio/FunMusic", "8a3d261a96af7776b26550288f52cbfca96c7c12"],
+  "DiffRhythm": ["ASLP-lab/DiffRhythm", "28ad63c0f096fe2ee258bcabbcf081d5d9366afd"]
+}

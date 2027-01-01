@@ -1,26 +1,41 @@
-# AudioGenie
+# 🎶 AudioGenie: A Training-Free Multi-Agent Framework for Diverse Multimodality-to-Multiaudio Generation
 
-**Turn a video, image, text description, or timed event plan into a soundtrack.** AudioGenie generates sound effects, dialogue, instrumental music, and songs. Listen to individual takes, inspect the review decisions, and play the final mix against the video.
+[![Project Page](https://img.shields.io/badge/Project%20Page-AudioGenie-1B2838)](https://audiogenie.github.io/)
+[![ACM Multimedia](https://img.shields.io/badge/ACM%20MM-2025-0076A8)](https://doi.org/10.1145/3746027.3755758)
+[![arXiv](https://img.shields.io/badge/arXiv-2505.22053-b31b1b)](https://arxiv.org/pdf/2505.22053)
+[![MA-Bench](https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-MA--Bench-22863a)](https://huggingface.co/datasets/ryysayhi/MA-Bench)
 
-Official code for *AudioGenie: A Training-Free Multi-Agent Framework for Diverse Multimodality-to-Multiaudio Generation* · ACM Multimedia 2025
+**Yan Rong, Jinting Wang, Guangzhi Lei, Shan Yang, Li Liu**
 
-[Paper](https://arxiv.org/pdf/2505.22053) · [Project page](https://audiogenie.github.io/) · [MA-Bench](https://huggingface.co/datasets/ryysayhi/MA-Bench) · [Citation](#citation)
+Official implementation of **AudioGenie** (ACM MM 2025). Given a video, an image, or text, AudioGenie creates a synchronized soundtrack with **sound effects, speech, instrumental music, and songs**.
 
-| I want to… | Start here |
-| --- | --- |
-| Generate sound effects for a video | [First video run](#first-video-run) |
-| Start from text, an image, or an existing timeline | [Other inputs](#other-inputs) |
-| Connect Qwen, Gemini, or another planner | [Planner settings](docs/Providers.md) |
-| Add speech, music, or songs | [Model workers](#model-workers) |
-| Understand a missing sound or compare takes | [Inspect a run](#inspect-a-run) |
+[Method](#-method) · [MA-Bench](#-ma-bench) · [Installation](#-installation) · [Model Library](#-model-library) · [Quick Start](#-quick-start) · [Citation](#-citation)
 
-## First video run
+<p align="center">
+  <img src="pic/generation.png" width="98%" alt="AudioGenie framework showing the generation team, supervisor team, and feedback between them">
+</p>
+<p align="center"><strong>Overview of the AudioGenie framework.</strong></p>
 
-For a video with sound effects, use a **vision-capable planner** to identify actions, **MMAudio** to generate effects, and **Qwen-Omni** to review the audio. If the client and all three services are ready, [skip to generation](#3-generate-and-play).
+## 🌟 Method
 
-### 1. Install the client
+A single video clip can contain several overlapping sounds. AudioGenie coordinates a **generation team** and a **supervisor team** to decide what to generate, when each sound belongs, and which recordings to keep. Both teams use pretrained models without additional training.
 
-Use Linux, Bash, Python 3.10 or newer, FFmpeg, and FFprobe. If you already have a suitable environment, reuse it and install the Python requirements.
+1. **Plan the scene.** The planner identifies sound sources, timing, and overlaps. A supervisor checks the timeline against the input. You can also supply your own [event plan](docs/Trace.md#event-and-run-records).
+2. **Generate the sounds.** The generation team selects specialist models for each event. For video, MMAudio first generates audio directly from short video clips. Qwen-Omni checks which events each recording covers. The mixer uses that recording once, and the specialists fill any remaining gaps.
+3. **Listen, revise, and mix.** Qwen-Omni scores quality, alignment, and aesthetics. Specialists can revise prompts, repair recordings, or try another take. The mixer places the selected takes on the timeline and balances dialogue, background sounds, and music.
+
+## 🔮 MA-Bench
+
+[**MA-Bench**](https://huggingface.co/datasets/ryysayhi/MA-Bench) contains **198 annotated videos** for multimodality-to-multiaudio generation. Each video pairs visual content with multiple types of audio events.
+
+<p align="center">
+  <img src="pic/dataset.png" width="98%" alt="Distribution of video categories in MA-Bench">
+</p>
+<p align="center"><strong>Video categories in MA-Bench.</strong></p>
+
+## 📦 Installation
+
+Use Linux, Bash, Python 3.10 or newer, FFmpeg, and FFprobe. Clone the repository into a project directory that can also hold the model weights.
 
 ```bash
 export PROJECT="$HOME/AudioGenie-project"
@@ -28,30 +43,40 @@ mkdir -p "$PROJECT"
 git clone https://github.com/ryysayhi/AudioGenie.git "$PROJECT/AudioGenie"
 cd "$PROJECT/AudioGenie"
 mkdir -p inputs
+```
 
+To create a client environment, run the following commands. If you already have a compatible environment, activate it and install the requirements.
+
+```bash
 conda create -y -p "$PROJECT/envs/client" -c conda-forge python=3.10 pip ffmpeg
 conda activate "$PROJECT/envs/client"
 python -m pip install -r requirements.txt
-python run.py --help
 ```
 
-Run the remaining commands from the repository root. Keep model weights and third-party sources alongside the checkout as described in the [deployment guide](docs/Deployment.md).
+Run the following commands from the repository root. See [Deployment](docs/Deployment.md) for the directory layout, GPU assignments, and environment reuse.
 
-### 2. Connect the planner and start the workers
+## 🧰 Model Library
 
-The client sends requests to services that you start separately. Keep the workers running between jobs so they only load their weights once.
+**Scene planning.** Connect a [local Qwen or OpenAI-compatible server](docs/Providers.md#local-qwen-or-another-compatible-server), [Gemini](docs/Providers.md#gemini-api), or [Qwen on DashScope](docs/Providers.md#qwen-on-dashscope). Automatic video and image planning requires a vision-capable model. The client uses `http://127.0.0.1:8002/v1` by default and discovers the model ID when the server lists one model. Set `LLM_MODEL` if it lists several.
 
-| Service | Setup | Default address |
-| --- | --- | --- |
-| Scene planner | [Local Qwen or an OpenAI-compatible server](docs/Providers.md#local-qwen-or-another-compatible-server) | `http://127.0.0.1:8002/v1` |
-| Audio listener | [Prepare Qwen-Omni](docs/Workers.md#listener) | `127.0.0.1:8320` |
-| Effects generator | [Prepare MMAudio](docs/MMAudio.md) | `127.0.0.1:8311` |
+**Audio generation and review.** Start the listener and the workers your scene needs. Each worker loads its weights once and stays available across runs. Follow the setup links in the table to prepare the checkpoints and dependencies.
 
-**Local planner.** AudioGenie discovers the model ID when the server lists one model. If it lists several, set `LLM_MODEL` to the ID you want.
+| Task | Default model | Alternative |
+| :--- | :--- | :--- |
+| [Sound effects](docs/MMAudio.md) | MMAudio Large 44 kHz v2 | Auffusion |
+| [Speech](docs/Speech.md) | CosyVoice2 | FireRedTTS |
+| [Instrumental music](docs/Music.md#musicgen) | MusicGen Large | InspireMusic 1.5B |
+| [Songs](docs/Music.md#add-diffrhythm-or-inspiremusic) | DiffRhythm 1.2 | — |
+| [Restoration and separation](docs/Workers.md#audiosr-audiosep-and-auffusion) | AudioSR and AudioSep | — |
+| [Audio review](docs/Workers.md#listener) | Qwen3-Omni-30B-A3B-Instruct | Qwen2.5-Omni-7B |
 
-**Hosted planner.** Configure [Gemini](docs/Providers.md#gemini-api) or [Qwen on DashScope](docs/Providers.md#qwen-on-dashscope), then set `LLM_PROVIDER` to `gemini` or `dashscope` in the client terminal. The provider may receive prompts, images, sampled video frames, and review feedback. Your workers handle synthesis and listening.
+## 🚀 Quick Start
 
-**Worker terminal.** After preparing the checkpoints and environments, set `LISTENER_GPU` and `FOLEY_GPU` to your assigned GPU indices. From the repository root, start both workers using the [documented environment layout](docs/Deployment.md#reusing-environments-and-starting-a-group).
+The following steps generate sound effects for your own video. If your planner, Qwen-Omni, and MMAudio are already running, start at step 2.
+
+### 1. Start the audio workers
+
+Start your planner separately. Prepare [Qwen-Omni](docs/Workers.md#listener) and [MMAudio](docs/MMAudio.md) using the [shared environment layout](docs/Deployment.md#reusing-environments-and-starting-a-group). In a separate terminal, set `LISTENER_GPU` and `FOLEY_GPU` to your assigned GPU indices and leave this command running.
 
 ```bash
 unset AG_WORKER_ENV
@@ -59,118 +84,113 @@ export AG_ENVS="$(cd .. && pwd -P)/envs"
 bash scripts/start.sh "listener=${LISTENER_GPU:?}" "MMAudio=${FOLEY_GPU:?}"
 ```
 
-**Client terminal.** When both workers are ready, check the services.
+### 2. Generate a soundtrack for a video
+
+Place your clip at `inputs/scene.mp4`. In the client terminal, check that your planner and both workers are ready, then generate the soundtrack.
 
 ```bash
 python run.py --check --require listener MMAudio
-```
 
-This check queries the planner's `/models` endpoint. If your gateway does not list models, specify the model ID, [test planning with `--plan-only`](docs/Providers.md), and check each worker's `/health` endpoint separately.
-
-### 3. Generate and play
-
-Place your own clip at `inputs/scene.mp4`. The video sets the duration.
-
-```bash
 python run.py --video inputs/scene.mp4 \
-  --text "Generate only sound effects for visible actions." \
+  --text "Generate only sound effects for the visible actions." \
   --outdir outputs/scene
 ```
 
-Open **`outputs/scene/final_video_with_audio.mp4`** to watch the result. For another run, choose a new output directory or omit `--outdir` to get a timestamped one.
+Use a fresh output directory for each run. In `outputs/scene/`, look for the two final media files.
 
-## Inspect a run
+- **`final_video_with_audio.mp4`** — the video with its generated soundtrack
+- **`final_mixed_audio.wav`** — the mixed audio on its own
 
-For a video run, export an interactive report and open `outputs/scene.html` in a browser. No model services are needed for export.
+### 3. Inspect the generation process
 
 ```bash
 python scripts/export_trace.py outputs/scene --output outputs/scene.html
 ```
 
-The [offline viewer](docs/Trace.md) lets you compare the first video-conditioned pass with the final mix, audition rejected takes, and inspect each agent's inputs and decisions. Export before moving the original files. The report embeds media, prompts, transcripts, and local paths. Keep it private unless you intend to share all of them.
+Open **`outputs/scene.html`** in a browser to compare the first video pass with the final mix, listen to individual takes, and inspect the agents' decisions. The [offline report](docs/Trace.md) embeds your media, transcripts, prompts, and local paths. Review its contents before sharing.
 
-| File in the run directory | What it tells you |
-| --- | --- |
-| `original.jsonl` | Which sounds the scene needs and when |
-| `pending.jsonl` | Which intervals still need synthesis after the video pass |
-| `stage3_output.json` | Which takes passed, which events are missing, and which models the workers reported |
-| `stage3_mix_segments.json` | Which recordings actually entered the mix |
-| `final_mixed_audio.wav` | The mixed soundtrack |
-| `final_video_with_audio.mp4` | The video with the new soundtrack |
+<details>
+<summary><strong>Generate from text, an image, or a timed plan</strong></summary>
 
-**Check the run status even if a video was saved.** A `complete` run covers the plan. A `partial` run lists excluded events in `unresolved` and provisional takes in `fallback`. Use `--strict` to exclude provisional takes. A `failed` run has no usable tracks and writes no final media.
-
-## Other inputs
-
-Set `SCENE_TEXT` to your description or use your own files. The first two commands call the planner and stop before synthesis.
+Set `SCENE_TEXT` to your description or place an image at `inputs/scene.jpg`. These commands call the planner. Use `--plan-only` to inspect the timeline before synthesis.
 
 ```bash
-python run.py --text "$SCENE_TEXT" --duration 5 --plan-only
-python run.py --image inputs/scene.jpg --duration 5 --plan-only
+python run.py --text "$SCENE_TEXT" --duration 5 --outdir outputs/text
+python run.py --image inputs/scene.jpg --duration 5 --outdir outputs/image
 ```
 
-Remove `--plan-only` to generate audio with the relevant workers online.
-
-**Already have a timeline?** Validate a [JSONL event plan](docs/Trace.md#event-and-run-records) offline with just the Python standard library.
+To validate an existing [JSONL plan](docs/Trace.md#event-and-run-records) offline, use the first command below. The second command uses the planner and workers to synthesize the events.
 
 ```bash
 python run.py --plan inputs/plan.jsonl --plan-only --outdir outputs/plan
-```
-
-Inspect `outputs/plan/original.jsonl`. To synthesize the plan, run the following command. Supplying a plan skips the initial scene draft. The experts still use the planner to refine each event.
-
-```bash
 python run.py --plan inputs/plan.jsonl --outdir outputs/render
 ```
 
-## Model workers
-
-Prepare the listener and the workers your scene needs. The [model library](audiogenie/model_library.py) defines the available tools, their capabilities, and their ports.
-
-| Task | Default | Alternative |
-| --- | --- | --- |
-| [Sound effects](docs/MMAudio.md) | MMAudio Large 44 kHz v2 | Auffusion |
-| [Speech](docs/Speech.md) | CosyVoice2 | FireRedTTS |
-| [Instrumental music](docs/Music.md) | MusicGen Large | InspireMusic 1.5B |
-| [Songs](docs/Music.md) | DiffRhythm | — |
-| [Restoration and separation](docs/Workers.md#audiosr-audiosep-and-auffusion) | AudioSR and AudioSep | — |
-| [Audio review](docs/Workers.md#listener) | Qwen3-Omni-30B-A3B-Instruct | Qwen2.5-Omni-7B |
-
-## How AudioGenie works
-
-![Generation and supervision teams in the AudioGenie paper](pic/generation.png)
-
-1. **Plan the scene.** The planner drafts a timeline. A supervisor checks the events against the input.
-2. **Match sounds to the video.** MMAudio first renders short video windows. Omni listens before seeing the plan, then checks which events each recording covers. One recording can cover several events and enters the mix once. Only verified intervals leave the pending plan. Use `--no-video-first` to skip this pass.
-3. **Generate and review the remaining events.** Specialists prepare model inputs, including acting directions for speech. For complex ambience, the effects specialist can generate separate layers. Omni scores the audio for quality, alignment, and aesthetics. The team can revise a prompt, repair a take, or independently review a disputed layer within a fixed budget.
-4. **Mix the approved audio.** The mixer places each recording on the timeline and checks dialogue balance, transitions, loudness, and peaks. The [run records](docs/Trace.md) preserve the decisions.
-
-### Changes since the paper
-
-This implementation keeps the generation and supervision teams from the paper. It adds video-first effects, persistent workers, and direct audio review. The paper's benchmark scores refer to the original models and settings.
-
-If you used the [original release](https://github.com/ryysayhi/AudioGenie/tree/a7baad56d3a37b62f19f55e27c78afb665d3b0de), select Gemini with `--provider gemini`. The `--llm` option is an alias for `--model`. For Python integration, import `AudioGenieSystem` from `audiogenie` and call `AudioGenieSystem(llm, services, outdir).run(video=path)`. See [run.py](run.py) for the client setup.
-
-## MA-Bench
-
-[MA-Bench](https://huggingface.co/datasets/ryysayhi/MA-Bench) contains 198 annotated videos covering multiple audio types. This repository focuses on inference and inspection of individual runs.
+</details>
 
 <details>
-<summary>Video category statistics</summary>
+<summary><strong>Choose a planner for one run</strong></summary>
 
-![Video categories within MA-Bench](pic/dataset.png)
+Set `SCENE_TEXT` to a description. Configure the model ID, API key, and endpoint as described in [Planner APIs](docs/Providers.md). A hosted planner may receive your prompts, sampled video frames, images, and review feedback.
+
+```bash
+python run.py --provider qwen --text "$SCENE_TEXT" --duration 5 --plan-only
+python run.py --provider gemini --model "$GEMINI_MODEL" --text "$SCENE_TEXT" --duration 5 --plan-only
+python run.py --provider dashscope --base-url "$DASHSCOPE_BASE_URL" \
+  --model "$DASHSCOPE_MODEL" --text "$SCENE_TEXT" --duration 5 --plan-only
+```
+
+The `--check` command queries the planner's `/models` endpoint. If your gateway does not support model listing, test planning with an explicit model ID and check each worker's `/health` endpoint separately.
 
 </details>
 
-## Citation
+<details>
+<summary><strong>Use the Python API</strong></summary>
+
+```python
+from audiogenie import AudioGenieSystem
+from audiogenie.tools import PlannerLLM, discover
+
+system = AudioGenieSystem(PlannerLLM(), discover(), "outputs/python-run")
+result = system.run(video="inputs/scene.mp4", text="Generate sound effects only.")
+print(result["status"], result["mixed"])
+```
+
+</details>
+
+<details>
+<summary><strong>Check missing events and review scores</strong></summary>
+
+- `original.jsonl` contains the full timeline. `pending.jsonl` contains events and intervals left after video matching.
+- `stage3_output.json` records the selected takes, scores, and run status. A `partial` run lists missing events in `unresolved` and provisional takes in `fallback`. Use `--strict` to exclude provisional takes.
+- `stage3_mix_segments.json` lists the recordings used in the mix. If no recording qualifies, the run is marked `failed` and produces no final media.
+
+See [Trace and diagnostics](docs/Trace.md) for per-layer reviews, timing checks, and mix measurements.
+
+</details>
+
+## 📢 News
+
+- **[2025-10]** We released [MA-Bench](https://huggingface.co/datasets/ryysayhi/MA-Bench) on Hugging Face.
+- **[2025-07]** AudioGenie was accepted to [ACM Multimedia 2025](https://doi.org/10.1145/3746027.3755758).
+
+## 📚 Citation
+
+If you use AudioGenie or MA-Bench in your research, please cite [our paper](https://doi.org/10.1145/3746027.3755758).
 
 ```bibtex
-@article{rong2025audiogenie,
-  title={AudioGenie: A Training-Free Multi-Agent Framework for Diverse Multimodality-to-Multiaudio Generation},
-  author={Rong, Yan and Wang, Jinting and Lei, Guangzhi and Yang, Shan and Liu, Li},
-  journal={arXiv preprint arXiv:2505.22053},
-  year={2025}
+@inproceedings{rong2025audiogenie,
+  title     = {{AudioGenie}: A Training-Free Multi-Agent Framework for Diverse Multimodality-to-Multiaudio Generation},
+  author    = {Rong, Yan and Wang, Jinting and Lei, Guangzhi and Yang, Shan and Liu, Li},
+  booktitle = {Proceedings of the 33rd ACM International Conference on Multimedia},
+  pages     = {8872--8881},
+  year      = {2025},
+  doi       = {10.1145/3746027.3755758}
 }
 ```
 
-Questions and feedback are welcome through [GitHub issues](https://github.com/ryysayhi/AudioGenie/issues) or [email](mailto:yrong854@connect.hkust-gz.edu.cn). See the [license](LICENSE). Third-party code, weights, datasets and reference recordings have their own terms.
+## 📭 Contact
+
+For questions and feedback, open a [GitHub issue](https://github.com/ryysayhi/AudioGenie/issues) or contact [Yan Rong](mailto:yrong854@connect.hkust-gz.edu.cn).
+
+AudioGenie is released under the [Apache License 2.0](LICENSE). Third-party code, checkpoints, and datasets have their own licenses.

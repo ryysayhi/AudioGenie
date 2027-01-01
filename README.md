@@ -5,8 +5,6 @@
 [![arXiv](https://img.shields.io/badge/arXiv-2505.22053-b31b1b)](https://arxiv.org/pdf/2505.22053)
 [![MA-Bench](https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-MA--Bench-22863a)](https://huggingface.co/datasets/ryysayhi/MA-Bench)
 
-**Yan Rong, Jinting Wang, Guangzhi Lei, Shan Yang, Li Liu**
-
 Official implementation of **AudioGenie** (ACM MM 2025). Given a video, an image, or text, AudioGenie creates a synchronized soundtrack with **sound effects, speech, instrumental music, and songs**.
 
 [Method](#-method) · [MA-Bench](#-ma-bench) · [Installation](#-installation) · [Model Library](#-model-library) · [Quick Start](#-quick-start) · [Citation](#-citation)

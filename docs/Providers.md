@@ -77,7 +77,11 @@ python run.py --provider dashscope --base-url "$DASHSCOPE_BASE_URL" \
   endpoint without model listing, pass an explicit model and try `--plan-only`.
 - `AG_JSON_MODE=on` requests a JSON object from any preset. Use `off` for
   servers that require prompt-only formatting. AudioGenie validates responses
-  in both modes. On HTTP 400 or 422 it can retry the same endpoint once without
+  in both modes. With the default `auto` setting, a request that allows a third
+  correction attempt can fall back to prompt-only JSON after two invalid responses.
+  This keeps the same endpoint, model and thinking controls. Explicit `on` and
+  `off` settings are respected during format corrections.
+  On HTTP 400 or 422 it can retry the same endpoint once without
   optional JSON and thinking controls. There is no automatic provider switch.
 - `--plan path/to/events.jsonl --plan-only` validates an existing plan offline.
   Full generation from that plan still uses the planner for refinement.

@@ -116,6 +116,41 @@ class ReviewSaved(TestCase):
         )
         return status, row, report
 
+    def test_archived_layers_are_resolved_relative_to_the_case(self):
+        source = self.wav("bed.wav", 1)
+        voice = self.wav("voices.wav", 1)
+        layers = [dict(wav=source), dict(wav="voices.wav", verify_source=True)]
+        node = dict(
+            action="layers", layer_plan=dict(layers=layers, group_voice_layer=2)
+        )
+        plan = saved.saved_layers(self.case, node)
+        self.assertEqual([x["wav"] for x in plan["layers"]], [source, voice])
+        self.assertTrue(plan["layers"][1]["verify_source"])
+        self.assertEqual(plan["group_voice_layer"], 2)
+        self.assertEqual(layers[1]["wav"], "voices.wav")
+        self.assertIsNone(saved.saved_layers(self.case, dict(node, action="generate")))
+
+    def test_layers_cannot_reference_another_run_or_skip_the_manifest(self):
+        self.fixture("sound_effect", 1, 1)
+        data = self.case / "stage3_output.json"
+        record = json.loads(data.read_text())
+        node = record["results"]["take"]["nodes"][2]
+        node["action"] = "layers"
+        with self.assertRaises(ValueError):
+            saved.saved_layers(self.case, node)
+        other = self.case.parent / "other.wav"
+        other.write_bytes((self.case / "selected.wav").read_bytes())
+        node["layer_plan"] = dict(
+            layers=[dict(wav="rain.wav"), dict(wav="../other.wav")]
+        )
+        write(data, record)
+        with mock.patch.object(saved, "evaluate") as evaluate:
+            status, row, report = self.run_review()
+        evaluate.assert_not_called()
+        self.assertEqual(status, 1)
+        self.assertIn("../other.wav", report["takes"]["take"]["error"])
+        self.assertEqual(row["new_pass"], 0)
+
     def test_v2a_only_needs_no_stage3_and_writes_residual_intervals(self):
         self.fixture("speech", 1, 1)
         (self.case / "stage3_output.json").unlink()

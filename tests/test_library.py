@@ -49,6 +49,14 @@ class ModelLibrary(TestCase):
         with self.assertRaisesRegex(RuntimeError, "Auffusion unavailable"):
             services.render("Auffusion", {}, Path("unused.wav"))
 
+    def test_record_only_checkpoints_advertised_by_the_workers(self):
+        self.http.side_effect = [
+            {"model": "MusicGen", "ready": True, "model_name": "musicgen-small"},
+            {"model": "MMAudio", "ready": True},
+        ]
+        services = tools.Services(["MusicGen", "MMAudio"])
+        self.assertEqual(services.worker_models, {"MusicGen": "musicgen-small"})
+
     def test_explicit_names_still_select_registered_services(self):
         self.assertEqual(tools.Services([]).available, {})
         self.http.assert_not_called()

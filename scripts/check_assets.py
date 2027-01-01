@@ -83,6 +83,9 @@ def expected(project, *, default_only=False, paths=None, only=None):
             yield base / path, size
         for repo in (prepare_mmaudio.CLIP, prepare_mmaudio.VOCODER):
             yield prepare_mmaudio.cache_dir(root, repo) / "refs/main", None
+    if "InspireMusic" in workers:
+        for file in prepare_music.codec_files():
+            yield project / file, None
     for row in prepare_extras.manifest(workers) + prepare_music.manifest(workers):
         yield models / row["file"], row["size"]
     sources = {

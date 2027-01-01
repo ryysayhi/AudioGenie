@@ -141,13 +141,13 @@
     "file": "AudioSep/roberta-base/config.json",
     "url": "https://huggingface.co/FacebookAI/roberta-base/resolve/e2da8e2f811d1448a5b465c236feacd80ffbac7b/config.json",
     "size": 481,
-    "sha256": null
+    "git_blob": "8db5e7ac5bfc9ec8b613b776009300fe3685d957"
   },
   {
     "file": "AudioSep/roberta-base/merges.txt",
     "url": "https://huggingface.co/FacebookAI/roberta-base/resolve/e2da8e2f811d1448a5b465c236feacd80ffbac7b/merges.txt",
     "size": 456318,
-    "sha256": null
+    "git_blob": "226b0752cac7789c48f0cb3ec53eda48b7be36cc"
   },
   {
     "file": "AudioSep/roberta-base/model.safetensors",
@@ -159,18 +159,18 @@
     "file": "AudioSep/roberta-base/tokenizer.json",
     "url": "https://huggingface.co/FacebookAI/roberta-base/resolve/e2da8e2f811d1448a5b465c236feacd80ffbac7b/tokenizer.json",
     "size": 1355863,
-    "sha256": null
+    "git_blob": "ad0bcbeb288f0d1373d88e0762e66357f55b8311"
   },
   {
     "file": "AudioSep/roberta-base/tokenizer_config.json",
     "url": "https://huggingface.co/FacebookAI/roberta-base/resolve/e2da8e2f811d1448a5b465c236feacd80ffbac7b/tokenizer_config.json",
     "size": 25,
-    "sha256": null
+    "git_blob": "34ddbd64a4cd3f2d9d8a9120d3662d0bf91baead"
   },
   {
     "file": "AudioSep/roberta-base/vocab.json",
     "url": "https://huggingface.co/FacebookAI/roberta-base/resolve/e2da8e2f811d1448a5b465c236feacd80ffbac7b/vocab.json",
     "size": 898823,
-    "sha256": null
+    "git_blob": "5606f48548d99a9829d10a96cd364b816b02cd21"
   }
 ]

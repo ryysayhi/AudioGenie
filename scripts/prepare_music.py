@@ -11,13 +11,16 @@ if __package__:
     from . import prepare_extras as weights
     from .prepare_sources import prepare_sources
 else:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     import prepare_extras as weights
     from prepare_sources import prepare_sources
 
+from audiogenie.model_library import music_checkpoint
+
 HERE = Path(__file__).resolve().parent
 PREFIXES = {
-    "MusicGen": ("musicgen-small/",),
-    "InspireMusic": ("InspireMusic-Base/",),
+    "MusicGen": (),
+    "InspireMusic": (),
     "DiffRhythm": (
         "DiffRhythm-1_2/",
         "DiffRhythm-vae/",
@@ -28,8 +31,6 @@ PREFIXES = {
 }
 FILES = {
     "InspireMusic": (
-        "models/InspireMusic-Base/music_tokenizer_portable/model.pt",
-        "models/InspireMusic-Base/music_tokenizer_portable/config.json",
         "vendor/CosyVoice/third_party/Matcha-TTS/matcha/models/components/decoder.py",
         "vendor/FunMusic/inspiremusic/llm/llm.py",
     ),
@@ -42,14 +43,22 @@ FILES = {
 }
 
 
+def codec_files():
+    root = f"models/{music_checkpoint('InspireMusic')}/music_tokenizer_portable"
+    return (f"{root}/model.pt", f"{root}/config.json")
+
+
 def manifest(only):
     prefixes = tuple(p for name in only for p in PREFIXES.get(name, ()))
+    for worker in ("MusicGen", "InspireMusic"):
+        if worker in only:
+            prefixes += (music_checkpoint(worker) + "/",)
     # The text-to-music adapter does not use the continuation encoder.
     return [
         row
         for row in json.loads((HERE / "music_weights.json").read_text())
         if row["file"].startswith(prefixes)
-        and not row["file"].startswith("InspireMusic-Base/wavtokenizer/")
+        and "/wavtokenizer/" not in row["file"]
     ]
 
 
@@ -117,8 +126,10 @@ def main():
     if not all(results):
         return 1
     if "InspireMusic" in args.only and not args.check:
-        prepare_codec(project / "models/InspireMusic-Base")
+        prepare_codec(project / "models" / music_checkpoint("InspireMusic"))
     files = [f for worker in args.only for f in FILES.get(worker, ())]
+    if "InspireMusic" in args.only:
+        files.extend(codec_files())
     missing = [
         f
         for f in files

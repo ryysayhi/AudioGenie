@@ -341,6 +341,9 @@ def case_data(summary, row, pack, cache):
                     pack.add(wav)
             if n.get("action") == "motion":
                 pack.optional_wav(n.get("args", {}).get("input"))
+            ending = (n.get("evaluation") or {}).get("fade_check")
+            if isinstance(ending, dict):
+                pack.optional_wav(ending.get("wav"))
             plan = n.get("layer_plan")
             if isinstance(plan, dict) and isinstance(plan.get("layers"), list):
                 for layer in plan["layers"]:

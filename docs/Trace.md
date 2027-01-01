@@ -42,12 +42,42 @@ Keep your input files and exported results in local directories. For a fixed pla
 | `pending.jsonl` | Missing effect intervals and the other audio types that still need synthesis. |
 | `stage2_trace.json`, `stage2_output.json`, `stage2.jsonl` | Expert and supervisor requests, selected tools, prompts and validated event changes. |
 | `events/<id>/tree.json` | Attempt history with seeds, parent links, tool arguments, evaluations and errors. |
-| `stage3_output.json` | Source metadata, result per event, status, provisional and missing IDs and output paths. |
+| `stage3_output.json` | Source metadata, checkpoint names advertised by services in `worker_models`, result per event, status, provisional and missing IDs and output paths. A service listed here might be idle. Check the event tree for the tool that generated a take. |
 | `stage3_mix_segments.json`, `mix_trace.json` | Tracks used, gain, seams, speech balance, integrated loudness and true peak. |
 | `unresolved.jsonl` | Excluded events. Check their search trees for the last observations. |
 | `final_mixed_audio.wav`, `final_video_with_audio.mp4` | Stereo master and, when a video was provided, the resulting video. |
 
 The reviewer listens to fitted candidates. A retry can create a new branch or repair a take. A repaired or layered result is listened to again. At the search limit, the system may admit a provisional candidate under the fallback rules. A fallback remains visible in the run status even when the output sounds acceptable. Run with `--strict` to exclude fallbacks.
+
+### Inspect revisions and repairs
+
+Open the candidate tree for an event and follow the parent links. The following fields appear only when the corresponding step runs.
+
+| Field | What to inspect |
+| --- | --- |
+| `expert_revision.trigger` | The music or effects expert can revisit a rejected prompt within the existing generation budget. Check `applied` to see whether the next generation used the rewrite. |
+| `retry_prompt.reason` | A suggestion that explicitly excludes requested music features is discarded. The music expert receives the approved cue and disputed features. If its revision also drops them, the original cue stays in use. |
+| `evaluation.parts[].music_check` | If the review passes but also reports a requested feature missing, Omni listens to that take again. Inspect the specific terms and audible evidence. An unresolved conflict prevents admission. |
+| `evaluation.fade_check` | If the scores pass and only a requested final fade is disputed, a progressive decline can trigger a second listen. Omni receives the original last three seconds with six half-second mono RMS levels (`levels_dbfs`) and `last_100ms_dbfs`, measured at `rate_hz`. Only a clean, confident confirmation can set `resolved`. The original review and scores stay in the trace. |
+| `fit.fit` | A video crop follows the picture. A short isolated effect with extra context may use `attack_crop` when an early transient has a clear decay and nearly as much energy as the strongest window. Compare `fit.source_wav` with the excerpt the listener received. |
+| `layer_plan.layers` | Compare the original recordings with the combined take. After DC removal, `raw_rms` describes the original and `rms` describes the filtered copy. `listener_rms` measures the 16 kHz mono copy before mixing. When the main layer loses at least 3 dB in that conversion, `gain_db` may include up to 6 dB of additional detail attenuation (`band_correction_db`). |
+| `prefix_seconds`, `trimmed_tail_seconds`, `joins`, `extensions`, `fade_seconds` | Look under `args` for a sustained take or `layer_plan` for a layered take. These record the usable opening, any faded tail removed from it, crossfade times, the tempo and starting offset of each extension, and the length of the final fade. |
+| `master.quiet_effect_lift` in `mix_trace.json` | On an effects-only mix with sparse peaks, the mixer can raise quieter passages between transients. Compare the final loudness and true peak under `after` with the master targets. |
+| `speech[].effect_duck` in `mix_trace.json` | When foreground speech remains masked at both gain limits, the mixer can attenuate one competing effect for voiced intervals. Inspect its ID, time windows, reduction and change in the speech band. |
+
+Each layer uses one generation slot. With three slots available and no eligible video retry, the expert can split an explicit list of simultaneous background sounds into three separate recordings. If the expert declines the split, the regular search continues. A failed take can also lead to a two-layer retry when two slots remain. Listen across joins and check the full-length review for each requested source. A successful edit alone does not admit a candidate to the mix.
+
+Inspect `layer_plan.attempts` to distinguish planning errors from rejected audio. Each split request allows up to 512 output tokens per attempt. The planner retries malformed, truncated or repetitive answers before the first audio render. An explicit decision to keep one source together is respected. If planning fails, the ordinary search keeps its original audio budget. Each attempt records the format control, token limit, raw answer when available, and any validation error.
+
+Omni checks the combined recording against the approved stem description. If a detail is originally more than 18 dB louder than the main layer, a passing composite also needs an independent review of that detail before attenuation. In a three-source plan, `layer_plan.group_voice_layer` identifies group conversation using a one-based layer number. This source gets a solo check even when the composite fails. See `evaluation.layer_checks` for the zero-based index, reason, and review. A wrong source blocks admission. A clean solo check cannot overturn a failed composite.
+
+When the expert describes a group murmur by role alone, the isolated generator may produce one speaker. The sound effect expert makes simultaneous voices explicit in that layer. For a changed prompt, `layer_plan.group_voice_revision` records the original, the prompt sent to MMAudio and the reason. The original expert response and the approved cue remain available for comparison.
+
+For a conversation layer, the listener receives the approved ambience as context for the intended distance and clarity. After the composite passes, Omni can reassess the original solo once if a single score for quality or aesthetics fell in [0.60, 0.70). Both the composite and solo need explicit acceptance recommendations. Alignment must pass on the first listen. Any other issue blocks this second review.
+
+Omni receives neither the first verdict nor the generation prompt for the second review. It must confirm overlapping voices, clean audio, confidence of at least 0.8, an explicit acceptance and all three scores at or above 0.7. The layer check preserves the original `evaluation`, the independent `quality_check` with its triggering `criterion`, and the final `accepted` flag. The generator is never called for this check.
+
+### Reassess a saved run
 
 For text and image runs, inspect the JSON records and WAVs directly. To listen again using only the local Omni worker, use the following commands. Reassessment writes a separate directory under `outputs/` and leaves the original run and mix unchanged.
 
@@ -56,4 +86,4 @@ python scripts/review_saved.py outputs/scene
 python scripts/review_saved.py --v2a-only outputs/scene
 ```
 
-Use the second command only if video-first windows were recorded. New listening scores are observations of the saved takes. They do not measure a new synthesis run.
+Use the second command only if video-first windows were recorded. Keep the selected recordings and their source layers within the case directory. Relative WAV paths resolve from that directory. The review report flags missing layers and references to other runs. New listening scores describe the saved takes.

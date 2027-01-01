@@ -43,6 +43,15 @@ audiogenie_activate_env() {
             AG_ENVS=$(cd "$AG_ENVS" && pwd) || return 1
             export AG_ENVS
             prefix="$AG_ENVS/$name"
+            # Preserve existing installations when both layouts are present.
+            if [[ ! -x "$prefix/bin/python" ]]; then
+                case "$name" in
+                    swift_qwen35) prefix="$AG_ENVS/omni" ;;
+                    omnivoice)    prefix="$AG_ENVS/speech" ;;
+                    bloom-tts)    prefix="$AG_ENVS/music" ;;
+                    moescore)     prefix="$AG_ENVS/effects" ;;
+                esac
+            fi
         else
             # No environment mapping configured. Use the caller's Python.
             type -P python >/dev/null || { echo "Python is missing from PATH" >&2; return 1; }

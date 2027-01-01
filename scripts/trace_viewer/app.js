@@ -84,7 +84,9 @@ function selectCase(i,focusStage=0){
     video.poster=mediaURL(c.asset.poster);
     changeMode(c.asset.final?"final":"first",0);
     const flag=c.notes[0];
-    $("flag").innerHTML=flag?`<div class="callout ${c.row.status==="failed"?"failed":""}">${icon("alert")}<strong>${esc(flag[0])}</strong><span>${esc(flag[1])}</span>${btn("定位记录 "+icon("next"),"locate",0,"more")}</div>`:"";
+    const recheck=c.s3.group_voice_recheck;
+    const provenance=recheck?`<div class="callout"><strong>仅复听已有录音</strong><span>本轮只复核 ${esc(recheck.event)} 的第 ${esc(recheck.layer)} 条分轨。规划、录音和初评来自 ${esc(recheck.source)}。</span>${btn("查看复核 "+icon("next"),"event",recheck.event,"more")}</div>`:"";
+    $("flag").innerHTML=provenance+(flag?`<div class="callout ${c.row.status==="failed"?"failed":""}">${icon("alert")}<strong>${esc(flag[0])}</strong><span>${esc(flag[1])}</span>${btn("定位记录 "+icon("next"),"locate",0,"more")}</div>`:"");
     $("foot").innerHTML=`<span class="mono">${esc(c.batch)}</span>　·　离线回放　·　预览视频已转码，下载保留原始文件。${c.asset.master?"":"本次没有成片。"}`;
     $("diagnostics").innerHTML=icon("report")+" 批次诊断";
     renderStage();window.scrollTo(0,0);
@@ -271,7 +273,7 @@ function stageExperts(){
     });
     return head("专家协作",`${esc(r.model||"Qwen3.5-9B")} · ${c.trace.length} 轮`,btn(icon("json")+" 输入 / 输出","stageRaw",2))+
     `<div class="stack"><div class="rail">${items}</div><div class="content"><div class="line"><h3>${pad(step+1)}　${name} · ${esc(roleName(r.role))}</h3>${tag(r.request?"原始记录":"回放推导",r.request?"good":"accent")}</div>
-    <p class="note block">${r.request?"本轮包含原始请求和实际生效的内容。":replay?"运行时只保存了角色和回复。下方按当时的合并规则还原各轮输入与生效事件，最终结果已与 stage2_output.json 核对一致。":"当时未保存各轮完整输入，仅展示可核对的阶段输入和原始回复。"}</p>
+    <p class="note block">${r.request?"本步骤包含原始请求和实际生效的内容。":replay?"运行时只保存了角色和回复。下方按当时的合并规则还原各轮输入与生效事件，最终结果已与 stage2_output.json 核对一致。":"当时未保存各轮完整输入，仅展示可核对的阶段输入和原始回复。"}</p>
     <div class="box block"><h3>输入</h3><p>${esc(r.role)}</p><p class="note">${before.length?before.map(e=>esc(e.id)).join(" · "):"参见下方阶段输入"}</p>
     ${raw(r.request?"本轮原始请求":"输入事件 · "+(replay?"推导":"阶段起点"),r.request||replay?.before||c.pending)}</div>
     <div class="box"><h3>专家回复${updates.length?" · "+updates.length+" 条建议":""}</h3>
@@ -281,7 +283,7 @@ function stageExperts(){
     ${changes.length?`<div class="block"><h3>实际生效 · ${changes.length} 个事件</h3><div class="block">${table(["ID","工具","增益","输入","结果"],changes)}</div>${raw("应用后事件",after)}</div>`:""}
     ${raw("阶段最终输出 · stage2_output.json",c.s2)}</div></div>`;
 }
-const issues={weak_foreground:"前景音效偏弱",late_onset:"起音偏晚",near_silence:"近静音",script_mismatch:"台词不一致",spoken_instruction:"疑似读出指令",quality:"质量不足",alignment:"对齐不足",aesthetics:"美感不足",reviewer_retry:"要求重试",reviewer_repair:"要求修复",clipping_risk:"削波风险",unconfirmed_texture:"持续环境声未获确认",short_gap_underfill:"补音未覆盖整个短缺口"};
+const issues={weak_foreground:"前景音效偏弱",late_onset:"起音偏晚",near_silence:"近静音",script_mismatch:"台词不一致",spoken_instruction:"疑似读出指令",quality:"质量不足",alignment:"对齐不足",aesthetics:"美感不足",reviewer_retry:"要求重试",reviewer_repair:"要求修复",clipping_risk:"削波风险",unconfirmed_texture:"持续环境声未获确认",unverified_layer:"分轨复听未通过",unconfirmed_music:"配乐要素复核未通过",unconfirmed_fade:"尾段淡出未获确认",short_gap_underfill:"补音未覆盖整个短缺口"};
 Object.assign(issues,{missing_pass_decay:"经过后未渐弱",texture_level_jump:"音效拼接处持续变响",flat_motion:"缺少计划中的渐强或渐弱"});
 function actionLabel(n){
     if(n.action==="motion"&&n.args?.direction==="pass")return "经过时的响度修复";
@@ -298,22 +300,66 @@ function motionReview(n){
         ${delta.every(Number.isFinite)?line("首尾电平差",delta.map(x=>fmt(x,1)+" dB").join(" → ")):""}
         ${audio(a.input,"动态修复前")}`;
 }
+function layerVerdict(check){
+    if(!check)return "";
+    const first=check.evaluation, second=check.quality_check;
+    if(check.error||!first)return raw("分轨复听未完成",check);
+    const passed=check.accepted??(first.issues?.length===0);
+    return line("分轨复听",passed?"通过":"未通过")+
+        (first.scores?line("初评建议",first.action)+scores(first.scores):"")+
+        (first.issues?.length?line("初评问题",first.issues.map(k=>issues[k]||k).join("、")):"")+
+        (first.observations?line("初评听到的内容",first.observations):"")+
+        (second?line("独立复核原因",second.criterion==="aesthetics"?"美感单项临界":"质量单项临界")+
+            line("人群分轨独立复核",second.error?"未完成":second.resolved?"通过":"未通过")+
+            (Number.isFinite(second.confidence)?line("复核置信度",fmt(second.confidence)):"")+
+            (typeof second.group_voices==="boolean"?line("确认多人交谈",second.group_voices?"是":"否"):"")+
+            (typeof second.clean==="boolean"?line("录音无干扰",second.clean?"是":"否"):"")+
+            (second.scores?scores(second.scores):"")+
+            (second.observations?`<p class="data">${esc(second.observations)}</p>`:""):"")+
+        raw("分轨复听原始记录",check);
+}
+function layerAttempts(plan){
+    if(!Array.isArray(plan.attempts)||!plan.attempts.length)return "";
+    const entries=plan.attempts.map((a,i)=>{
+        const used=a.usage?.completion_tokens;
+        const count=used==null?"—":String(used)+(a.max_tokens?" / "+a.max_tokens:"");
+        const format=a.json_object==null?"—":a.json_object?"JSON 对象":"提示词";
+        const outcome=a.finish_reason==="length"?"达到输出上限":a.error||"成功";
+        return [String(i+1),format,esc(count),esc(outcome)];
+    });
+    return line("分轨规划",(plan.model||"规划模型")+" · 请求 "+plan.requested+" 轨")+
+        table(["尝试","格式控制","输出 token","请求结果"],entries)+
+        raw("逐次请求与原始返回",plan.attempts);
+}
 function layerReview(n){
     if(n.action!=="layers"&&!n.layer_plan)return "";
     const plan=n.layer_plan||{}, layers=Array.isArray(plan.layers)?plan.layers:[];
-    const tracks=["环境底声","细节声"].map((name,i)=>{
-        const layer=layers[i]||{}, title="子轨 "+(i+1)+" · "+name;
+    const tracks=layers.map((entry,i)=>{
+        const layer=entry||{}, title="子轨 "+(i+1)+(i?" · 细节声":" · 环境底声");
         const prompt=layer.args?.prompt;
+        const revision=plan.group_voice_layer===i+1?plan.group_voice_revision:null;
+        const check=n.evaluation?.layer_checks?.find(x=>x.index===i);
         return `<div class="box"><h3>${title}</h3>
+            ${plan.reviewed_from?line("音频来源","沿用已有录音"):plan.reused_from?line("音频来源",layer.reused_from?"沿用原始分轨":"本轮重新生成"):""}
+            ${revision?line("专家原提示",revision.original):""}
+            ${revision?line("调整原因",revision.reason==="simultaneous_voices"?"明确多人同时交谈":"移除未要求的呼吸或音高提示"):""}
             ${prompt?`<p class="data">${esc(prompt)}</p>`:""}
-            ${Number.isFinite(layer.rms)&&layer.rms>0?line("原始 RMS",fmt(20*Math.log10(layer.rms),1)+" dBFS"):""}
+            ${layer.highpass_hz?line("去除直流偏置",layer.highpass_hz+" Hz 高通"):""}
+            ${Number.isFinite(layer.rms)&&layer.rms>0?line(layer.highpass_hz?"处理后 RMS":"原始 RMS",fmt(20*Math.log10(layer.rms),1)+" dBFS"):""}
+            ${Number.isFinite(layer.listener_rms)&&layer.listener_rms>0?line("16 kHz 单声道 RMS",fmt(20*Math.log10(layer.listener_rms),1)+" dBFS"):""}
+            ${layer.verify_source?line("单轨复核原因","人群交谈"):""}
+            ${layer.band_correction_db?line("合成增益中的额外衰减",fmt(layer.band_correction_db,1)+" dB"):""}
             ${Number.isFinite(layer.gain_db)?line("合成增益",fmt(layer.gain_db,1)+" dB"):""}
             ${audio(layer.wav,title+" · 增益调整前")}
+            ${layerVerdict(check)}
             ${layer.args?raw("MMAudio 请求参数",layer.args):""}</div>`;
     }).join("");
     return `<div class="block"><h3>音效专家 · 分层方案</h3>
-        ${plan.error?`<p class="bad">${esc(plan.error)}</p>`:""}
-        ${plan.applied||n.action==="layers"?`<p class="note">两条子轨单独生成。Omni 对合成后的完整候选评分。</p><div class="cols block">${tracks}</div>`:'<p class="note">本次未采用分层方案。</p>'}
+        ${plan.reviewed_from?line("本轮仅复核人群声，沿用录音和初评",plan.reviewed_from):""}
+        ${plan.reused_from?line("沿用已有分层方案",plan.reused_from):""}
+        ${layerAttempts(plan)}
+        ${plan.error?`<p class="bad">${plan.error==="Ambience plan unavailable"?"未取得可用的分轨方案，改为整轨生成。":esc(plan.error)}</p>`:""}
+        ${plan.applied||n.action==="layers"?`<p class="note">各子轨合成后由 Omni 复听完整候选。</p><div class="cols block">${tracks}</div>`:'<p class="note">本次未采用分层方案。</p>'}
         ${plan.request?raw("分层请求原文",plan.request):""}
         ${plan.response?raw("音效专家原始回复",plan.response):""}
         ${plan.self_review?raw("空分层方案复核",plan.self_review):""}
@@ -336,11 +382,14 @@ function stageCandidates(){
       <p class="data block">${esc(e.description)}</p>
       <div class="line block">${tabs(choices,"node",node-1)}${status}</div>
       <div class="cols block">
-      <div class="box"><h3>${esc(n.model)} · ${n.parent?`由 #${n.parent} 修复`:"从计划生成"}</h3>
+      <div class="box"><h3>${esc(n.model)} · ${c.s3.group_voice_recheck?"沿用已有录音":n.parent?`由 #${n.parent} 修复`:"从计划生成"}</h3>
+      ${c.s3.worker_models?.[n.model]?line("权重版本",c.s3.worker_models[n.model]):""}
       ${n.action==="motion"?motionReview(n):Object.entries(n.args||{}).map(([k,v])=>line(k,typeof v==="object"?JSON.stringify(v):v)).join("")}
       ${n.retry_prompt?.source==="short_direction"?'<p class="note">根据上一条复听结果精简合成指令，保留角色和台词，仍按完整要求复听。</p>':""}
-      ${n.expert_revision?raw(n.expert_revision.applied?"音效专家根据两次错配重写提示":"沿用原重试提示",n.expert_revision):""}
+      ${n.expert_revision?raw(n.expert_revision.applied?(e.audio_type==="music"?"配乐专家重写提示":"音效专家重写提示"):"专家改写未采用",n.expert_revision):""}
+      ${n.retry_prompt?.reason==="contradicts_music_goal"?'<p class="warn">改写建议删去了计划指定的配乐要素，未采用该建议。</p>':""}
       ${n.action==="sustain"?'<p class="note">从首窗提取声音，交叉淡化延展到计划时长，再由 Omni 复听完整修复结果。</p>':""}
+      ${f.fit==="attack_crop"?'<p class="note">两个片段能量接近，优先保留开头的起音和自然衰减。</p>':""}
       ${f.fit&&f.fit!=="original"?line("时长适配",`${fmt(f.source_duration,3)} s → ${fmt(f.duration,3)} s · `+(f.fit==="tempo"?`保调变速 ${fmt(f.tempo)}×`:`截取起点 ${fmt(f.offset,3)} s`)):""}
       ${n.wav?audio(n.wav,n.action==="layers"?"合成后送审音频":n.action==="motion"?"动态修复后送审音频":"送审音频"):""}
       ${f.source_wav&&f.source_wav!==n.wav?audio(f.source_wav,"适配前的生成结果"):""}
@@ -355,6 +404,10 @@ function stageCandidates(){
       ${r.issues?.includes("short_gap_underfill")&&Number.isFinite(f.duration)?line("补音时长 / 缺口",fmt(f.duration,3)+" s / "+fmt(e.end_time-e.start_time,3)+" s"):""}
       ${r.transcript!==undefined?line("盲转写",r.transcript)+line("原台词",e.text||n.args?.text):""}
       ${line("听到的内容",r.observations)}${line("评审意见",r.feedback)}
+      ${r.parts?.[0]?.music_check?raw(r.parts[0].music_check.present?"配乐要素复核通过":"配乐要素未获确认",r.parts[0].music_check):""}
+      ${r.fade_check?line("尾段渐弱复核",r.fade_check.resolved?"已确认淡出":"未确认淡出")+
+        (Array.isArray(r.fade_check.levels_dbfs)?line("最后 3 秒 · 每 0.5 秒 RMS",r.fade_check.levels_dbfs.join(" → ")+" dBFS"):"")+
+        audio(r.fade_check.wav,"尾段独立复听")+raw("尾段证据与电平变化",r.fade_check):""}
       ${r.signal?.peak_dbfs!=null?line("候选峰值",fmt(r.signal.peak_dbfs,1)+" dBFS")+line("开头静音",fmt(r.signal.leading_silence,3)+" s"):""}
       ${r.signal?.max_10ms_rms_dbfs!=null?line("最响 10 ms 的 RMS",fmt(r.signal.max_10ms_rms_dbfs,1)+" dBFS"):""}
       ${n.action==="sustain"?line("持续环境声确认",r.parts?.[0]?.continuous_texture===true?"已确认":"未确认"):""}
@@ -383,6 +436,7 @@ function stageMix(){
         <div class="box"><h3>文件核验</h3>${line("峰值",info.peak+" dBFS")}${line("均方根",info.rms+" dBFS")}</div></div>
         ${c.unresolved.map(e=>`<div class="callout block">${icon("alert")}<span>${esc(e.id)} 未通过，成片遗漏${types[e.audio_type]}。</span>${btn("查看候选","event",e.id,"more")}</div>`).join("")}
         <div class="block">${table(["混入事件","来源","时间区间","增益","成片"],mix)}</div>
+        ${(c.supervision?.speech||[]).filter(s=>s.effect_duck).map(s=>raw("对白避让 · "+s.id+" / "+s.effect_duck.id,s.effect_duck)).join("")}
         ${(c.s3.fallback||[]).map(id=>`<div class="callout block">${icon("alert")}<span>${esc(id)} 达到重试上限，已混入待复核候选。</span>${btn("查看候选","event",id,"more")}</div>`).join("")}
         ${c.supervision?.after?`<div class="box block"><h3>混音监督</h3>${line("综合响度",c.supervision.before.lufs+" → "+c.supervision.after.lufs+" LUFS")}${line("真实峰值",c.supervision.after.true_peak_dbtp+" dBTP")}${raw("接缝、对白与总线处理",c.supervision)}</div>`:""}
         ${raw("实际混音输入 · stage3_mix_segments.json",c.mix)}${raw("未通过 · unresolved.jsonl",c.unresolved)}${raw("输出路径",c.s3.mixed)}

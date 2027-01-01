@@ -151,13 +151,23 @@ class PlannerLLM:
             return [name.removeprefix("models/") for name in models]
         return models
 
-    def ask(self, role, data, media=(), *, attempts=None, correct_json=False):
+    def ask(
+        self,
+        role,
+        data,
+        media=(),
+        *,
+        attempts=None,
+        correct_json=False,
+        max_tokens=6144,
+        validate=None,
+    ):
         prompt = json.dumps(data, ensure_ascii=False)
         user = [*media, {"type": "text", "text": prompt}] if media else prompt
         payload = dict(
             model=self.model,
             temperature=self.temperature,
-            max_tokens=6144,
+            max_tokens=max_tokens,
             messages=[
                 {
                     "role": "system",
@@ -167,12 +177,17 @@ class PlannerLLM:
             ],
         )
         options = request_options(self.provider, self.model, self.json_mode)
-        # Stage 2 can spend one extra turn correcting malformed JSON. Never
+        # Callers can spend one extra turn correcting malformed JSON. Never
         # reinterpret a broken response as a valid or empty event patch.
         limit = 3 if correct_json else 2
         system = payload["messages"][0]
         for attempt in range(limit):
-            record = {"system": system["content"], "temperature": self.temperature}
+            record = dict(
+                system=system["content"],
+                temperature=self.temperature,
+                max_tokens=max_tokens,
+                json_object="response_format" in options,
+            )
             if attempts is not None:
                 attempts.append(record)
             try:
@@ -186,7 +201,12 @@ class PlannerLLM:
                 if not isinstance(answer, str):
                     raise ValueError("Expected a JSON object in a text response")
                 record["answer"] = answer
-                return parse_object(answer)
+                if choice.get("finish_reason") == "length":
+                    raise ValueError("Planner response reached its token limit")
+                obj = parse_object(answer)
+                if validate is not None:
+                    validate(obj)
+                return obj
             except RuntimeError as exc:
                 # Keep credentials, URLs and HTTP error bodies out of the trace.
                 code = re.search(r"HTTP [0-9]{3}", str(exc))
@@ -205,8 +225,12 @@ class PlannerLLM:
                 if not attempt:
                     system["content"] += " Use double quotes, no comments or markdown."
                 else:
+                    # If automatic structured output has failed twice, try the
+                    # same model with prompt-only JSON. Keep its thinking controls.
+                    if self.json_mode == "auto":
+                        options.pop("response_format", None)
                     system["content"] += (
-                        f" Previous JSON parsing error: {exc}. Regenerate the complete "
+                        f" Previous JSON error: {exc}. Regenerate the complete "
                         "object from the original input. Check each key, colon, value, "
                         "comma and closing bracket. Keep all original task constraints."
                     )
@@ -264,6 +288,7 @@ def _identity(url, health):
 class Services:
     def __init__(self, names=None):
         self.available = {}
+        self.worker_models = {}
         self.listener_urls = []
         self._initial_identity = {}
         self._last_review = local()
@@ -271,8 +296,11 @@ class Services:
         for name in DEFAULT_SERVICES if names is None else names:
             if name != "listener":
                 url = endpoint(name)
-                if _healthy(name, url):
+                health = _healthy(name, url)
+                if health:
                     self.available[name] = url
+                    if isinstance(health.get("model_name"), str):
+                        self.worker_models[name] = health["model_name"]
                 continue
             urls = _listener_pool()
             self._pooled = bool(urls)
@@ -283,6 +311,8 @@ class Services:
                 if not self.listener_urls:
                     self.available[name] = url
                     self._initial_identity = _identity(url, health)
+                    if "model_name" in self._initial_identity:
+                        self.worker_models[name] = self._initial_identity["model_name"]
                 self.listener_urls.append(url)
         # Spread initially concurrent demo clients across the ready replicas.
         self._sequence = count(os.getpid() if self._pooled else 0)

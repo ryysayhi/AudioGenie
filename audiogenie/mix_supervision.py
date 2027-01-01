@@ -19,6 +19,7 @@ DIALOGUE_MARGIN = 1.0
 MAX_BOOST = 12.0
 MAX_DUCK = 12.0
 LOCAL_DUCK = 3.0
+MAX_EFFECT_DUCK = 9.0
 
 
 @dataclass
@@ -264,7 +265,73 @@ def _midband_power(samples, block):
     return np.array(powers)
 
 
-def _level_voice(pcm, backing, rate, decision):
+def _overlapping_effects(voice, stems, gain):
+    """Align independent effects with the voice after the ordinary bus duck."""
+    for s in stems:
+        if s.segment["audio_type"] != "sound_effect" or "accepted" in s.segment:
+            continue
+        a, b = max(voice.start, s.start), min(voice.end, s.end)
+        if a < b:
+            fx = np.zeros_like(voice.pcm)
+            fx[a - voice.start : b - voice.start] = (
+                s.pcm[a - s.start : b - s.start] * gain[a:b, None]
+            )
+            yield s.segment.get("id"), fx
+
+
+def _duck_masker(voice, backing, effects, block, active, decision):
+    """Reduce a single dominant effect only while it masks foreground words."""
+    before = _db(_rms(voice) / _rms(backing))
+    if before >= DIALOGUE_MARGIN:
+        return
+    speech = _midband_power(voice, block)
+    bed = _midband_power(backing, block)
+    initial = bed[active].sum()
+    if initial <= speech[active].sum():
+        return
+    for name, fx in effects:
+        power = _midband_power(fx, block)
+        other = _midband_power(backing - fx, block)
+        masked = active & (power > 2 * speech) & (power > 2 * other)
+        dominant = power[masked].sum()
+        if dominant <= max(1e-20, 2 * other[active].sum()):
+            continue
+        depth = min(
+            MAX_EFFECT_DUCK,
+            10 * math.log10(dominant / max(1e-20, speech[masked].sum())),
+        )
+        # Keep a continuous envelope through adjacent 100 ms blocks. Both
+        # 15 ms shoulders lie inside the voiced interval, preserving pauses.
+        envelope = np.zeros(len(voice), dtype="float32")
+        boundaries = np.diff(masked, prepend=False, append=False)
+        spans = np.flatnonzero(boundaries).reshape(-1, 2)
+        for start, end in spans:
+            span = envelope[start * block : end * block]
+            t = np.arange(len(span))
+            span[:] = np.minimum(1, np.minimum(t, t[::-1]) / (0.15 * block))
+        proposed = backing - fx * (1 - 10 ** (-depth * envelope[:, None] / 20))
+        remaining = _midband_power(proposed, block)[active].sum()
+        if _rms(proposed) >= _rms(backing) or remaining >= initial:
+            continue
+        decision["effect_duck"] = dict(
+            id=name,
+            depth_db=depth,
+            blocks=int(masked.sum()),
+            windows=[
+                [
+                    round(decision["start"] + 0.1 * int(start), 5),
+                    min(decision["end"], round(decision["start"] + 0.1 * int(end), 5)),
+                ]
+                for start, end in spans
+            ],
+            before_margin_db=before,
+            midband_drop_db=10 * math.log10(initial / max(1e-20, remaining)),
+        )
+        backing[:] = proposed
+        return
+
+
+def _level_voice(pcm, backing, rate, decision, effects=()):
     """Measure voiced intervals after ducking. Lift masked syllables within peak headroom."""
     level = _rms(pcm)
     block = max(1, round(rate * 0.1))
@@ -335,6 +402,16 @@ def _level_voice(pcm, backing, rate, decision):
     pcm *= np.power(10.0, ramp / 20)[:, None]
     decision["syllable_lift_rms_db"] = _db(_rms(pcm) / level)
     decision["min_voiced_margin_before_lift_db"] = decision["min_voiced_margin_db"]
+    if effects and decision.get("midband_masked_blocks"):
+        _duck_masker(
+            pcm * 10 ** (decision["voice_gain_db"] / 20),
+            backing,
+            effects,
+            block,
+            active,
+            decision,
+        )
+        bed = powers(backing) * active
     decision["min_voiced_margin_db"] = float(margins(powers(pcm))[active].min())
 
 
@@ -404,10 +481,21 @@ def _balance(stems, shape, rate):
                 np.arange(lo, hi), [lo, start, end, hi], [0.0, depth, depth, 0.0]
             )
             np.maximum(view, envelope, out=view)
-    background *= np.power(10.0, -reduction / 20)[:, None]
+    gain = np.power(10.0, -reduction / 20)
+    background *= gain[:, None]
     for s, d in zip(voices, decisions):
         if d["target_margin_db"] == DIALOGUE_MARGIN and d["speech_dbfs"] is not None:
-            _level_voice(s.pcm, background[s.start : s.end], rate, d)
+            effects = ()
+            if (
+                "volume_db" in s.segment
+                and d["voice_gain_db"] == MAX_BOOST
+                and d["duck_db"] == MAX_DUCK
+                and not any(
+                    v is not s and v.start < s.end and v.end > s.start for v in voices
+                )
+            ):
+                effects = _overlapping_effects(s, stems, gain)
+            _level_voice(s.pcm, background[s.start : s.end], rate, d, effects)
         s.pcm *= 10 ** (d["voice_gain_db"] / 20)
         bed = _rms(background[s.start : s.end])
         d["after_margin_db"] = _db(_rms(s.pcm) / bed) if bed else None
@@ -422,6 +510,58 @@ def _measure_steps(samples, joins, name, rate):
         n = round(item["window_s"] * rate)
         left, right = _rms(samples[cut - n : cut]), _rms(samples[cut : cut + n])
         item[name] = _db(right / left) if left else None
+
+
+def _lift_quiet_effects(samples, rate, master):
+    """Lift the quieter material between isolated peaks on an effects-only bus."""
+    gain = master["gain_db"]
+    deficit = master["requested_db"] - gain
+    extra = min(4.0, MAX_BOOST - gain)
+    if (
+        not master["peak_limited"]
+        or deficit < 5
+        or extra < 1
+        or len(samples) < 2 * rate
+    ):
+        return samples
+    # Link both channels. Leave a 2 dB safety margin for intersample peaks
+    # before verifying the actual loudness and true peak of the proposed mix.
+    block = max(1, round(rate * 0.01))
+    starts = np.arange(0, len(samples), block)
+    peaks = np.maximum.reduceat(np.max(np.abs(samples), axis=1), starts)
+    protected = np.flatnonzero(peaks >= 10 ** ((MAX_TRUE_PEAK - extra - 2) / 20))
+    if (
+        not len(protected)
+        or len(protected) > 0.05 * len(starts)
+        or np.count_nonzero(peaks > 0.001) < 0.2 * len(starts)
+    ):
+        return samples
+    # Keep each transient at its original level, with 20 ms lookahead and
+    # an 80 ms recovery. Overlaps use the more conservative envelope.
+    envelope = np.full(len(starts) + 1, extra)
+    for i in protected:
+        lo, hi = max(0, i - 2), min(len(envelope), i + 10)
+        ramp = np.interp(
+            np.arange(lo, hi), [i - 2, i, i + 1, i + 9], [extra, 0, 0, extra]
+        )
+        envelope[lo:hi] = np.minimum(envelope[lo:hi], ramp)
+    lift = np.interp(
+        np.arange(len(samples)) / block, np.arange(len(envelope)), envelope
+    )
+    proposed = samples * np.power(10.0, lift[:, None] / 20).astype("float32")
+    stats = _meter(proposed, rate)
+    if (
+        stats["true_peak_dbtp"] is None
+        or stats["true_peak_dbtp"] > MAX_TRUE_PEAK - 0.1
+        or stats["lufs"] is None
+        or stats["lufs"] > TARGET_LUFS
+        or stats["lufs"] < TARGET_LUFS - deficit + 0.5
+    ):
+        return samples
+    master["quiet_effect_lift"] = dict(
+        max_db=extra, protected_blocks=len(protected), block_ms=10
+    )
+    return proposed
 
 
 def render(stems, total, rate, wav: Path, *, supervised):
@@ -462,6 +602,7 @@ def render(stems, total, rate, wav: Path, *, supervised):
             target_margin_db=DIALOGUE_MARGIN,
             max_boost_db=MAX_BOOST,
             max_duck_db=MAX_DUCK,
+            max_effect_duck_db=MAX_EFFECT_DUCK,
             attack_ms=60,
             release_ms=200,
         )
@@ -483,6 +624,10 @@ def render(stems, total, rate, wav: Path, *, supervised):
             gain_db=gain,
             peak_limited=gain < min(requested, MAX_BOOST),
         )
+        if lufs is not None and all(
+            s.segment["audio_type"] == "sound_effect" for s in stems
+        ):
+            samples = _lift_quiet_effects(samples, rate, trace["master"])
     sf.write(wav, samples, rate, subtype="PCM_24")
     if supervised:
         verify, sr = sf.read(wav, dtype="float32", always_2d=True)

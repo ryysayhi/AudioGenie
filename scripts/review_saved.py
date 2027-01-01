@@ -50,6 +50,22 @@ def saved_wav(case, filename):
     return wav
 
 
+def saved_layers(case, node):
+    """Resolve archived layers against the same case as their composite."""
+    if node.get("action") != "layers":
+        return None
+    plan = node.get("layer_plan") or {}
+    layers = plan.get("layers")
+    if not isinstance(layers, list) or len(layers) not in (2, 3):
+        raise ValueError("分层录音缺少完整的分轨清单")
+    return {
+        **plan,
+        "layers": [
+            {**layer, "wav": str(saved_wav(case, layer["wav"]))} for layer in layers
+        ],
+    }
+
+
 def revisit(case, out, services, *, v2a_only=False):
     v2a = case / "v2a.json"
     if v2a_only and not v2a.is_file():
@@ -183,6 +199,7 @@ def revisit(case, out, services, *, v2a_only=False):
                 folder=folder,
                 continuity=_continuity(event, origin),
                 texture_repair=texture,
+                layer_plan=saved_layers(case, node),
             )
             checked = dict(
                 type=node.get("type", "generation"),

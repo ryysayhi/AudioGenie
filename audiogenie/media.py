@@ -9,6 +9,15 @@ import math
 import subprocess
 from pathlib import Path
 
+LISTENER_RATE = 16_000
+
+
+def listener_samples(samples, rate):
+    """Match the listener's mono input for both analysis and inference."""
+    from scipy.signal import resample_poly
+
+    return resample_poly(samples.mean(axis=1), LISTENER_RATE, rate)
+
 
 def ffmpeg(*args, capture=False):
     cmd = ["ffmpeg", "-nostdin", "-v", "error", "-y", "-threads", "2", *map(str, args)]
@@ -182,7 +191,7 @@ def signal_info(wav) -> dict:
         return info
 
 
-def _energy_window(samples, frames, rate):
+def _energy_window(samples, frames, rate, *, prefer_attack=False):
     """Find the strongest contiguous window and keep the attack away from its edges."""
     import numpy as np
 
@@ -192,6 +201,20 @@ def _energy_window(samples, frames, rate):
     np.cumsum(power, out=cumulative[1:])
     scores = cumulative[frames:] - cumulative[:-frames]
     best = int(scores.argmax())
+    # Extra context can contain a second, unrelated sound. If both excerpts
+    # are within 1 dB, prefer a complete attack with a decaying tail over a
+    # slightly louder window that would discard that attack.
+    if (
+        prefer_attack
+        and 8 <= frames <= rate
+        and len(power) >= 2 * frames
+        and scores[0] >= scores[best] * 10 ** (-1 / 10)
+    ):
+        peak = int(power.argmax())
+        head = power[: frames // 4].mean()
+        tail = power[frames - frames // 8 : frames].mean()
+        if peak < min(best, frames // 4) and tail < head * 10 ** (-12 / 10):
+            return 0, "attack_crop"
     # An isolated hit can tie across many windows. The first maximum often puts
     # the hit on the very last sample. Prefer 15 ms of lead-in and keep its decay.
     window = power[best : best + frames]
@@ -201,7 +224,7 @@ def _energy_window(samples, frames, rate):
     lo, hi = sorted((best, preferred))
     # A faint noise floor should not break a tie, but never give up a strong transient.
     near = np.flatnonzero(scores[lo : hi + 1] >= scores[best] * 0.995)
-    return lo + int(near[-1] if best <= preferred else near[0])
+    return lo + int(near[-1] if best <= preferred else near[0]), "energy_crop"
 
 
 def _tempo_filters(ratio):
@@ -217,7 +240,9 @@ def _tempo_filters(ratio):
     return filters
 
 
-def fit_take(source: Path, target: Path, event, *, video_offset=None) -> dict:
+def fit_take(
+    source: Path, target: Path, event, *, video_offset=None, prefer_attack=False
+) -> dict:
     """Prepare one event-local recording for both the listener and final mix."""
     import numpy as np
     import soundfile as sf
@@ -298,14 +323,78 @@ def fit_take(source: Path, target: Path, event, *, video_offset=None) -> dict:
     frames = max(1, math.floor(seconds * rate + 1e-7))
     start = 0
     if event.audio_type == "sound_effect" and len(samples) > frames:
-        start = _energy_window(samples, frames, rate)
-        result.update(fit="energy_crop", offset=start / rate)
+        start, method = _energy_window(
+            samples, frames, rate, prefer_attack=prefer_attack
+        )
+        result.update(fit=method, offset=start / rate)
     target.parent.mkdir(parents=True, exist_ok=True)
     sf.write(
         target, samples[start : start + frames], rate, format="WAV", subtype="FLOAT"
     )
     result.update(wav=str(target), duration=validate_wav(target))
     return result
+
+
+def _texture_prefix(samples, rate):
+    """Keep a usable loop when the source already fades to silence before the join."""
+    import numpy as np
+
+    # Inspect 200 ms blocks. A single quiet beat or a consistently soft
+    # source is not enough to justify shortening the loop.
+    if len(samples) < 5 * rate:
+        return samples
+    blocks = np.array_split(samples, round(len(samples) * 5 / rate))
+    levels = np.array(
+        [10 * np.log10(np.mean(block**2, dtype=np.float64) + 1e-12) for block in blocks]
+    )
+    reference = np.median(levels[:20])
+    tail = levels[-5:]
+    if reference <= -50 or max(tail) >= reference - 18 or np.median(tail) >= -50:
+        return samples
+    last = np.flatnonzero(levels >= reference - 6)[-1]
+    end = sum(len(block) for block in blocks[: last + 1])
+    # A fading edge may contain a brief click. Reusing the same edge in
+    # each extension makes that click periodic. Look only near an already
+    # detected fade and leave at least four seconds of the original bed.
+    block = max(1, round(rate * 0.01))
+    count = end // block
+    if end > 4 * rate:
+        diff = np.diff(samples[: count * block], axis=0, prepend=samples[:1])
+        power = np.mean(diff.reshape(count, -1) ** 2, axis=1, dtype=np.float64)
+        local = 10 * np.log10(power + 1e-12)
+        start = max(count - 75, round(4 * rate / block))
+        if start < count:
+            peak = start + int(local[start:].argmax())
+            neighbors = local[peak - 15 : peak + 16]
+            # Estimate ordinary frame-to-frame variation without letting the
+            # candidate transient or a gradual fade inflate its own threshold.
+            changes = np.diff(neighbors)
+            noise = np.median(np.abs(changes - np.median(changes)))
+            if local[peak] - np.median(neighbors) > max(3.0, 4 * noise):
+                end = max(4 * rate, (peak - 2) * block)
+    return samples[:end] if end >= 4 * rate else samples
+
+
+def _extension_start(samples, previous, count, overlap):
+    """Choose a quiet, level-matched join without reusing the original attack."""
+    import numpy as np
+
+    if len(samples) <= count:
+        return 0
+    energy = np.r_[0.0, np.cumsum(np.mean(samples**2, axis=1), dtype=np.float64)]
+    candidates = np.arange(0, len(samples) - count + 1, max(1, overlap // 2))
+    if len(candidates) > 2:
+        candidates = candidates[2:]
+
+    def db(power):
+        return 10 * np.log10(power + 1e-12)
+
+    reference = db(np.mean(previous**2))
+    joins = db((energy[candidates + overlap] - energy[candidates]) / overlap)
+    body = db((energy[candidates + count] - energy[candidates]) / count)
+    # Prefer a matched seam and avoid replaying a loud accent or a silent tail.
+    penalty = abs(joins - reference) + abs(body - np.median(body))
+    return int(candidates[np.argmin(penalty)])
 
 
 def sustain_texture(
@@ -327,6 +416,7 @@ def sustain_texture(
         prefix = audio.read(
             round(prefix_seconds * rate), dtype="float32", always_2d=True
         )
+    prefix = _texture_prefix(prefix, rate)
     overlap = round(0.24 * rate)
     if not 1 < overlap < len(prefix) // 2:
         raise ValueError("Invalid texture sample rate")
@@ -335,27 +425,54 @@ def sustain_texture(
     angle = np.linspace(0, np.pi / 2, overlap, dtype="float32")[:, None]
     out = np.empty((total, prefix.shape[1]), dtype="float32")
     out[: len(prefix)] = prefix
-    joins = []
+    joins, extensions = [], []
     end = len(prefix)
     while end < total:
         start = end - overlap
+        # Preserve the opening. For the extension take an interior excerpt
+        # at a slightly different tempo, so intermittent details do not
+        # restart at the same sample offsets on every pass. Keep pitch fixed.
+        tempo = round(0.92 - 0.03 * len(joins), 2)
+        data = ffmpeg(
+            "-i",
+            source,
+            "-af",
+            f"atrim=end_sample={len(prefix)},atempo={tempo:.2f}",
+            "-f",
+            "f32le",
+            "pipe:1",
+            capture=True,
+        )
+        extension = np.frombuffer(data, dtype="<f4").reshape(-1, prefix.shape[1])
+        if len(extension) < len(prefix) or not np.isfinite(extension).all():
+            raise ValueError("Invalid texture extension")
+        count = min(total - start, len(extension) - overlap)
+        offset = _extension_start(extension, out[start:end], count, overlap)
+        extension = extension[offset : offset + count]
+        extensions.append(dict(tempo=tempo, offset_seconds=offset / rate))
         joins.append(start / rate)
         out[start:end] *= np.cos(angle)
-        out[start:end] += prefix[:overlap] * np.sin(angle)
-        finish = min(total, start + len(prefix))
-        out[end:finish] = prefix[overlap : finish - start]
+        out[start:end] += extension[:overlap] * np.sin(angle)
+        finish = start + count
+        out[end:finish] = extension[overlap:]
         end = finish
+    fade_frames = 0
     if fade_out:
-        count = round(rate * 0.75)
-        out[-count:] *= np.linspace(1, 0, count, dtype="float32")[:, None]
+        # Give a long texture a perceptible release with smooth endpoints.
+        fade_frames = min(round(rate * 1.5), total // 6)
+        phase = np.linspace(0, np.pi, fade_frames, dtype="float32")
+        out[-fade_frames:] *= ((1 + np.cos(phase)) / 2)[:, None]
     out /= max(1.0, float(np.max(np.abs(out))))
     sf.write(target, out, rate, format="WAV", subtype="FLOAT")
     validate_wav(target)
     return dict(
         prefix_seconds=len(prefix) / rate,
+        trimmed_tail_seconds=round(prefix_seconds - len(prefix) / rate, 5),
         crossfade_seconds=overlap / rate,
         joins=joins,
+        extensions=extensions,
         fade_out=fade_out,
+        fade_seconds=fade_frames / rate,
     )
 
 

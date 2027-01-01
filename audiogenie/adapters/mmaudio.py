@@ -92,7 +92,8 @@ class MMAudioAdapter:
         self.device = torch.device(device)
         use_bf16 = self.device.type == "cuda" and not options.get("full_precision", False)
         dtype = torch.bfloat16 if use_bf16 and torch.cuda.is_bf16_supported() else torch.float32
-        model = all_model_cfg[options.get("variant", "large_44k_v2")]
+        self.model_name = options.get("variant", "large_44k_v2")
+        model = all_model_cfg[self.model_name]
         self.sequence = model.seq_cfg
         self.lock = Lock()
         self.cfg_strength = float(options.get("cfg_strength", 4.5))

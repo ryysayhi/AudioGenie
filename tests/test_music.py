@@ -70,11 +70,20 @@ class MusicTests(unittest.TestCase):
             for _ in range(2):
                 worker.generate({"duration": 2.01, "prompt": "piano"}, Path("out.wav"))
             fake.MusicgenForConditionalGeneration.from_pretrained.assert_called_once_with(
-                "/project/models/musicgen-small", local_files_only=True
+                "/project/models/musicgen-large", local_files_only=True
             )
+            self.assertEqual(worker.model_name, "musicgen-large")
             self.assertEqual(model.generate.call_count, 2)
             model.generate.assert_called_with(input_ids="test", max_new_tokens=104, do_sample=True)
             save.assert_called_with("waveform", Path("out.wav"), 32000, 2.01)
+
+    def test_inspire_rate_uses_the_output_decoder(self):
+        with TemporaryDirectory() as d:
+            codec = Path(d)
+            (codec / "config.json").write_text('{"sampling_rate": 48000}')
+            self.assertEqual(music._inspire_rate({"sample_rate": 24000}, codec), 48000)
+            (codec / "config.json").write_text('{"sampling_rate": 24000}')
+            self.assertEqual(music._inspire_rate({"target_sample_rate": 48000}, codec), 48000)
 
     def test_inspire_stops_at_requested_frame_even_with_earliest_legal_eos(self):
         # The pinned LLM may emit EOS after 90% of its internal budget.

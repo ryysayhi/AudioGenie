@@ -37,6 +37,58 @@ class LauncherTests(TestCase):
             env=dict(PATH=f"{self.root}:{os.environ['PATH']}", **env),
         )
 
+    def make_prefix(self, name):
+        prefix = self.root / "envs" / name
+        (prefix / "bin").mkdir(parents=True)
+        shutil.copy(self.root / "python", prefix / "bin/python")
+        return prefix
+
+    def check_worker_prefix(self, worker, expected, **env):
+        conda = self.root / "conda/bin/conda"
+        conda.parent.mkdir(parents=True, exist_ok=True)
+        conda.write_text("#!/usr/bin/env bash\nexit 1\n")
+        conda.chmod(0o755)
+        profile = self.root / "conda/etc/profile.d/conda.sh"
+        profile.parent.mkdir(parents=True, exist_ok=True)
+        profile.write_text(
+            "conda() {\n"
+            "    [[ $# == 2 && $1 == activate && $2 == /* ]] || return 1\n"
+            '    export CONDA_PREFIX="$2" PATH="$2/bin:$PATH"\n'
+            "    export CUDA_VISIBLE_DEVICES=99\n"
+            "}\n"
+        )
+        result = self.launch(
+            "scripts/serve.sh", worker, GPU="6", CONDA_EXE=str(conda), **env
+        )
+        self.assertEqual(result.returncode, 0, result)
+        self.assertIn(f"CONDA_PREFIX={expected} ", result.stderr)
+        self.assertIn(f"mask=6 args=-m audiogenie.serve {worker}", result.stdout)
+
+    def test_worker_guides_and_existing_prefixes(self):
+        for worker, guide, existing in [
+            ("MMAudio", "omni", "swift_qwen35"),
+            ("CosyVoice2", "speech", "omnivoice"),
+            ("MusicGen", "music", "bloom-tts"),
+            ("AudioSR", "effects", "moescore"),
+        ]:
+            with self.subTest(worker=worker):
+                prefix = self.make_prefix(guide)
+                self.check_worker_prefix(worker, prefix, AG_ENVS=str(prefix.parent))
+                legacy = self.make_prefix(existing)
+                self.check_worker_prefix(worker, legacy, AG_ENVS=str(prefix.parent))
+
+    def test_worker_prefix_precedence(self):
+        prefix = self.make_prefix("omni")
+        mapping = self.root / ".audiogenie-envs"
+        mapping.write_text(f"{prefix.parent}\n")
+        self.check_worker_prefix("MMAudio", prefix)
+        mapping.write_text(f"{self.root}/unused\n")
+        self.check_worker_prefix("MMAudio", prefix, AG_ENVS=str(prefix.parent))
+        custom = self.make_prefix("custom prefix")
+        self.check_worker_prefix(
+            "MMAudio", custom, AG_ENVS=str(prefix.parent), AG_WORKER_ENV=str(custom)
+        )
+
     def test_policy_and_environment_are_intersected(self):
         self.policy.write_text("2,10\n")
         for gpu in ("0", "1", "2", "02", "2,10", ""):

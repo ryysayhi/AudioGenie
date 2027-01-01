@@ -13,6 +13,8 @@ from itertools import islice
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from audiogenie.model_library import music_checkpoint
+
 
 def _paths(*paths: Path) -> None:
     for path in reversed(paths):
@@ -61,7 +63,8 @@ class MusicGenAdapter:
         _paths(project / "deps/music-ext")
         from transformers import AutoProcessor, MusicgenForConditionalGeneration
 
-        root = project / "models" / options.get("model", "musicgen-small")
+        root = project / "models" / (options.get("model") or music_checkpoint("MusicGen"))
+        self.model_name = root.name
         self.processor = AutoProcessor.from_pretrained(str(root), local_files_only=True)
         self.model = (
             MusicgenForConditionalGeneration.from_pretrained(str(root), local_files_only=True)
@@ -144,8 +147,17 @@ def _inspire_tokens(llm, duration: float, **conditioning):
     return tokens
 
 
+def _inspire_rate(config, codec):
+    # Base supplies the output rate in YAML. The 1.5B checkpoint puts it
+    # in the decoder config and uses a separate training sample rate.
+    rate = config.get("target_sample_rate")
+    if rate is None:
+        rate = json.loads((codec / "config.json").read_text())["sampling_rate"]
+    return int(rate)
+
+
 class InspireMusicAdapter:
-    """InspireMusic-Base, text-conditioned LLM + flow + 48 kHz VQ decoder."""
+    """InspireMusic text-conditioned LLM, flow and 48 kHz VQ decoder."""
 
     def __init__(self, project: Path, device: str, **options):
         _paths(
@@ -159,7 +171,8 @@ class InspireMusicAdapter:
         from inspiremusic.music_tokenizer.vqvae import VQVAE
         from inspiremusic.text.tokenizer import get_tokenizer
 
-        root = project / "models/InspireMusic-Base"
+        root = project / "models" / music_checkpoint("InspireMusic")
+        self.model_name = root.name
         # The official model.pt records CUDA:0 tensors. The portable copy is remapped to CPU.
         codec = root / "music_tokenizer_portable"
         if not (codec / "model.pt").is_file():
@@ -176,8 +189,9 @@ class InspireMusicAdapter:
             )
             self.vocoder = VQVAE(str(resolved / "config.json"), str(resolved / "model.pt")).generator
         self.device = device
-        self.rate = int(config["target_sample_rate"])
-        self.tokenizer = get_tokenizer("qwen-2.0", str(root))
+        self.rate = _inspire_rate(config, codec)
+        tokenizer = "qwen-2.5" if self.model_name == "InspireMusic-1.5B" else "qwen-2.0"
+        self.tokenizer = get_tokenizer(tokenizer, str(root))
         self.llm, self.flow = config["llm"], config["flow"]
         self.llm.dtype = torch.float16 if device.startswith("cuda") else torch.float32
         self.llm.to(self.llm.dtype)
@@ -271,6 +285,8 @@ def _configure_espeak(project: Path) -> None:
 
 class DiffRhythmAdapter:
     """DiffRhythm 1.2 short checkpoint with local MuQ-MuLan text conditioning."""
+
+    model_name = "DiffRhythm-1_2 (95s)"
 
     def __init__(self, project: Path, device: str, **options):
         from contextlib import chdir

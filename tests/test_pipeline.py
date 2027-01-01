@@ -423,6 +423,7 @@ class PipelineTests(TestCase):
 class ServiceTests(TestCase):
     def test_preloaded_http_reuse(self):
         adapter = AudioModel()
+        adapter.model_name = "test-checkpoint"
         with make_server("MMAudio", adapter, 0) as server, TemporaryDirectory() as tmp:
             worker = Thread(target=server.serve_forever, daemon=True)
             worker.start()
@@ -430,6 +431,7 @@ class ServiceTests(TestCase):
                 url = "http://127.0.0.1:" + str(server.server_port)
                 with mock.patch.dict(os.environ, {"AG_MMAUDIO_URL": url}):
                     services = Services(["MMAudio"])
+                    self.assertEqual(services.worker_models, {"MMAudio": "test-checkpoint"})
                     for i in (1, 2):
                         seconds = services.render(
                             "MMAudio", {"duration": i}, Path(tmp) / f"{i}.wav"

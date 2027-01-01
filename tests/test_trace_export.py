@@ -146,6 +146,12 @@ class TraceExport(TestCase):
         self.assertIn(self.files[3], payload["alias"])
         self.assertEqual(len(payload["assets"]), 5)
 
+    def test_independent_ending_review_includes_the_exact_excerpt(self):
+        self.window = dict(start=0, end=5, accepted=[])
+        self.nodes[1]["evaluation"] = {"fade_check": {"wav": self.files[4]}}
+        _, payload = self.export()
+        self.assertIn(self.files[4], payload["alias"])
+
     def test_legacy_generation_needs_no_layer_plan_or_opening(self):
         self.nodes = [
             self.nodes[0],

@@ -9,13 +9,19 @@ from pathlib import Path
 from . import ambience, media
 from .dynamics import motion_direction, pass_anchor, shape_motion, timing_issue
 from .plan import number, write
-from .planning import revise_effect_prompt
+from .planning import revise_prompt
 from .review import (
     MIN_SCORE,
     ask_audio,
+    brief_sequence,
     evaluate,
     exact_script,
+    excluded_music_terms,
     local_description,
+    moving_texture,
+    music_terms,
+    ordered_actions,
+    requested_fade,
     stem_description,
 )
 
@@ -63,6 +69,17 @@ def _effect_revision(event, text):
     brief = event.description + " " + event.refined_inputs["MMAudio"]["prompt"]
     if _LOFI.search(text) and not _LOFI.search(brief):
         return None, "unrequested_low_fidelity"
+    # A location in an action description is not a request for an extra
+    # ambience track. Only remove a newly appended, standalone background.
+    if brief_sequence(event) and not re.search(
+        r"\b(?:ambient|ambience|ambiance|background)\b|环境声|背景声", brief, re.I
+    ):
+        text = re.sub(
+            r",\s+with (?:an? )?(?:[\w-]+ )?ambient background[.!]?$",
+            ".",
+            text,
+            flags=re.I,
+        )
     if re.search(r"\b(?:mono|stereo)\b|单声道|立体声", brief, re.I):
         return text, None
     # Only strip complete, redundant sentences. Keep acoustic details
@@ -86,6 +103,16 @@ def _effect_revision(event, text):
     return (clean, None) if clean else (None, "format_only")
 
 
+def _validate_revision(event, name, text):
+    if event.audio_type == "music":
+        approved = event.refined_inputs[name]["prompt"]
+        if excluded_music_terms(approved, text):
+            return None, "contradicts_music_goal"
+    elif name == "MMAudio":
+        return _effect_revision(event, text)
+    return text, None
+
+
 def _fresh_revision(prompt, previous):
     """Do not overwrite a new, usable cue from the audio supervisor."""
 
@@ -96,6 +123,80 @@ def _fresh_revision(prompt, previous):
     return bool(cue) and all(
         cue != normalize(n["args"].get("prompt", "")) for n in previous
     )
+
+
+def _expert_retry(event, name, args, nodes, expert, final, origin):
+    """Revisit the original cue when the listener's suggestions drift from it."""
+    music = event.audio_type == "music"
+    if not music and (name != "MMAudio" or not final):
+        return None
+    prior = [
+        n
+        for n in nodes
+        if n["type"] == "generation" and n["model"] == name and "evaluation" in n
+    ][-2:]
+    if not prior:
+        return None
+    missed_twice = len(prior) == 2 and all(
+        "alignment" in n["evaluation"]["issues"] for n in prior
+    )
+    if music:
+        last = prior[-1]
+        required = set()
+        if "unconfirmed_music" in last["evaluation"]["issues"]:
+            trigger = "unconfirmed_music"
+            required.update(last["evaluation"]["parts"][0]["music_check"]["terms"])
+        elif last.get("retry_prompt", {}).get("reason") == "contradicts_music_goal":
+            trigger = "contradicts_music_goal"
+            required.update(
+                excluded_music_terms(
+                    event.refined_inputs[name]["prompt"],
+                    last["evaluation"]["revised_prompt"],
+                )
+            )
+        elif final and missed_twice:
+            trigger = "repeated_mismatch"
+        else:
+            return None
+    elif missed_twice:
+        fresh = _fresh_revision(args.get("prompt"), prior)
+        isolated = origin is None and not any(n["args"].get("video") for n in prior)
+        short = isolated and event.duration <= 1
+        severe = short and all(
+            n["evaluation"]["scores"]["alignment"] <= 0.2 for n in prior
+        )
+        if short and (fresh or severe):
+            args["duration"] = 2.0
+        if severe:
+            trigger = "severe_mismatch"
+        elif isolated and moving_texture(event):
+            trigger = "moving_texture"
+        elif not fresh:
+            trigger = "repeated_prompt"
+        else:
+            return None
+    else:
+        return None
+    if expert is None:
+        return None
+    trace = dict(applied=False, trigger=trigger)
+    if music and required:
+        trace["preserve"] = sorted(required)
+    try:
+        prompt = revise_prompt(expert, event, prior, trace)
+        if prompt and not _NEGATIVE_REVIEW.search(prompt):
+            prompt, reason = _validate_revision(event, name, prompt)
+            if prompt and music and not required.issubset(music_terms(prompt)):
+                prompt, reason = None, "dropped_music_features"
+            if prompt:
+                args["prompt"] = prompt
+                trace["applied"] = True
+            else:
+                trace["reason"] = reason
+    except Exception:
+        trace["error"] = "Expert prompt unavailable"
+        LOG.warning("Using prior revision for %s after expert error", event.id)
+    return trace
 
 
 def _texture_candidate(event, node):
@@ -402,9 +503,7 @@ def search(
     revisions = {}
     short_direction = None
     effect_context = 1.0
-    fade_out = bool(
-        re.search(r"\bfad(?:e[sd]?|ing) out\b|淡出|渐弱", event.description, re.I)
-    )
+    fade_out = requested_fade(event.description)
     for attempt in range(siblings):
         name = event.model_candidates[attempt % len(event.model_candidates)]
         args = dict(
@@ -419,16 +518,24 @@ def search(
         if name in revisions:
             args["prompt"] = revisions[name]
         layer_trace = prompts = None
+        slots = siblings - attempt
         if (
-            0 < attempt == siblings - 2
-            and origin is None
+            origin is None
             and expert is not None
             and not (usable or recheck)
-            and ambience.can_split(event, nodes[-1])
+            and (
+                (slots == 2 and attempt > 0 and ambience.can_split(event, nodes[-1]))
+                or (
+                    slots == 3
+                    and retry_window is None
+                    and (attempt == 0 or ambience.can_split(event, nodes[-1]))
+                    and ambience.has_source_list(event)
+                )
+            )
         ):
             layer_trace = {"applied": False}
             try:
-                cues = ambience.propose(expert, event, layer_trace)
+                cues = ambience.propose(expert, event, layer_trace, count=slots)
                 if cues and not any(
                     _NEGATIVE_REVIEW.search(p) or _LOFI.search(p) for p in cues
                 ):
@@ -441,46 +548,10 @@ def search(
                     event.id,
                 )
         expert_trace = None
-        if (
-            name == "MMAudio"
-            and attempt >= 2
-            and attempt == siblings - 1
-            and not (usable or recheck)
-        ):
-            prior = [n for n in nodes if n["type"] == "generation"][-2:]
-            missed_twice = len(prior) == 2 and all(
-                n["model"] == name
-                and "alignment" in n.get("evaluation", {}).get("issues", [])
-                for n in prior
+        if attempt and not (prompts or usable or recheck):
+            expert_trace = _expert_retry(
+                event, name, args, nodes, expert, attempt == siblings - 1, origin
             )
-            fresh = _fresh_revision(revisions.get(name), prior)
-            if (
-                missed_twice
-                and fresh
-                and origin is None
-                and event.duration <= 1
-                and not any(n["args"].get("video") for n in prior)
-            ):
-                # Give a fresh acoustic cue room for an attack and tail.
-                # Keep the timing fixed when asking the expert to rewrite.
-                args["duration"] = 2.0
-            elif missed_twice and expert is not None and not fresh:
-                expert_trace = {"applied": False}
-                try:
-                    prompt = revise_effect_prompt(expert, event, prior, expert_trace)
-                    if prompt and not _NEGATIVE_REVIEW.search(prompt):
-                        prompt, reason = _effect_revision(event, prompt)
-                        if prompt:
-                            args["prompt"] = prompt
-                            expert_trace["applied"] = True
-                        else:
-                            expert_trace["reason"] = reason
-                except Exception:
-                    # The ordinary supervisor revision is still available.
-                    expert_trace["error"] = "Expert prompt unavailable"
-                    LOG.warning(
-                        "Using prior revision for %s after expert error", event.id
-                    )
         if event.audio_type in ("music", "sound_effect") and args.get("prompt"):
             args["prompt"] = (
                 local_description(args["prompt"]) or event.object or event.description
@@ -503,9 +574,16 @@ def search(
         ):
             # Reuse the original picture with the revised cue on one existing
             # sibling. Preserve the video clock, even when another hit is louder.
-            args, video_offset = retry_window.guided(
-                event, args["prompt"], args["seed"]
-            )
+            prompt = args["prompt"]
+            # The video duration covers the entire shot. Keep the requested
+            # sequence duration in the conditioning text and crop by picture.
+            if (
+                origin is None
+                and brief_sequence(event)
+                and not re.search(r"\d[\s‐‑–-]*(?:s|secs?|seconds?)\b|秒", prompt, re.I)
+            ):
+                prompt = f"{prompt.rstrip(' .')}, lasting {event.duration:g} seconds."
+            args, video_offset = retry_window.guided(event, prompt, args["seed"])
             if "trim" in remaining:
                 remaining.remove("trim")
         if name == "MMAudio" and args.get("prompt"):
@@ -574,6 +652,13 @@ def search(
                     folder / f"{index:02}_fitted.wav",
                     event,
                     video_offset=video_offset if level == 0 else None,
+                    prefer_attack=(
+                        level == 0
+                        and name == "MMAudio"
+                        and origin is None
+                        and not brief_sequence(event)
+                        and not ordered_actions(event)
+                    ),
                 )
                 node.update(wav=fit["wav"], fit=fit)
                 report = evaluate(
@@ -586,6 +671,7 @@ def search(
                     folder=folder,
                     continuity=continuity,
                     texture_repair=action in ("sustain", "layers"),
+                    layer_plan=layer_trace if action == "layers" else None,
                 )
                 node["evaluation"] = report
                 timing = check_timing(event, origin, node)
@@ -641,8 +727,10 @@ def search(
                         recheck = take
                 if event.audio_type != "speech" and attempt + 1 < siblings:
                     revision, reason = _retry_prompt(report)
-                    if revision and name == "MMAudio":
-                        revision, reason = _effect_revision(event, revision)
+                    if revision:
+                        revision, reason = _validate_revision(event, name, revision)
+                    if "unconfirmed_music" in report["issues"]:
+                        revision, reason = None, "unconfirmed_music"
                     if revision:
                         revisions[name] = revision
                     else:
@@ -699,7 +787,7 @@ def search(
                     )
                 write(folder / "tree.json", nodes)
         if prompts:
-            # The two layers share the last two generation slots.
+            # The layers consume the remaining generation slots together.
             break
     if best is None:
         best = dict(

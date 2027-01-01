@@ -99,6 +99,41 @@ class TestAudioFit(TestCase):
         fitted, _ = sf.read(self.target)
         self.assertGreaterEqual(np.sum(fitted**2), np.sum(data[12800:] ** 2) * 0.995)
 
+    def test_a_complete_early_attack_wins_a_close_energy_comparison(self):
+        sr = 8000
+        # The later texture has slightly more energy than the first transient.
+        hit = np.zeros(sr)
+        hit[200:1000] = np.linspace(0.8, 0.0, 800)
+        bed = np.full(sr, np.sqrt(np.mean(hit**2)) * 1.04)
+        self.write(np.r_[hit, bed], sr)
+        goal = event("sound_effect", 1)
+        fit = media.fit_take(self.source, self.target, goal, prefer_attack=True)
+        self.assertEqual((fit["fit"], fit["offset"]), ("attack_crop", 0.0))
+        np.testing.assert_array_equal(sf.read(self.target)[0], hit.astype("float32"))
+        ordinary = media.fit_take(self.source, self.target, goal)
+        self.assertEqual(ordinary["fit"], "energy_crop")
+        # An energy crop allows up to 15 ms of lead-in. Video is sample locked.
+        self.assertGreaterEqual(ordinary["offset"], 0.985)
+        video = media.fit_take(
+            self.source, self.target, goal, prefer_attack=True, video_offset=1
+        )
+        self.assertEqual((video["fit"], video["offset"]), ("video_crop", 1.0))
+
+    def test_attack_preference_cannot_displace_a_stronger_or_sustained_sound(self):
+        sr = 8000
+        for level, tail in [(0.2, 0.0), (0.1, 0.095)]:
+            x = np.full(2 * sr, level)
+            x[:sr] = tail
+            x[:20] = 0.5
+            self.write(x, sr)
+            result = media.fit_take(
+                self.source, self.target, event("sound_effect", 1), prefer_attack=True
+            )
+            self.assertEqual(result["fit"], "energy_crop")
+            self.assertGreaterEqual(result["offset"], 0.985)
+            ordinary = media.fit_take(self.source, self.target, event("sound_effect", 1))
+            self.assertEqual(result["offset"], ordinary["offset"])
+
     def test_music_and_song_keep_the_beginning(self):
         data = np.zeros(16000)
         data[300] = 0.5

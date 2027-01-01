@@ -10,6 +10,8 @@ import sys
 
 
 class AuffusionAdapter:
+    model_name = "auffusion/auffusion"
+
     def __init__(self, project: Path, device: str, steps=100):
         import torch
 
@@ -90,6 +92,8 @@ def _audiosr_setup(project):
 
 
 class AudioSRAdapter:
+    model_name = "audiosr_basic"
+
     def __init__(self, project: Path, device: str, steps=50):
         import torch
 
@@ -133,6 +137,8 @@ def _submodule(state, prefix):
 
 class AudioSepAdapter:
     """Load only the text branch and separation net of the official AudioSep checkpoint."""
+
+    model_name = "audiosep_base_4M_steps"
 
     def __init__(self, project: Path, device: str):
         import torch

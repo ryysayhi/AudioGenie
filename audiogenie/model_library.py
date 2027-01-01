@@ -1,6 +1,20 @@
 """Local model registry. Discovery is opt-in for non-default tools."""
 
 from dataclasses import dataclass
+import os
+
+
+def music_checkpoint(worker):
+    """Use the same checkpoint for staging, preflight and resident inference."""
+    choices = {
+        "MusicGen": ("musicgen-large", "musicgen-small"),
+        "InspireMusic": ("InspireMusic-1.5B", "InspireMusic-Base"),
+    }[worker]
+    variable = f"AG_{worker.upper()}_MODEL"
+    name = os.environ.get(variable, choices[0])
+    if name not in choices:
+        raise ValueError(f"{variable} must be one of {', '.join(choices)}")
+    return name
 
 
 @dataclass(frozen=True)

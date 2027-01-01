@@ -11,7 +11,7 @@ import soundfile as sf
 from audiogenie.pipeline import AudioGenieSystem
 from audiogenie.plan import Event, Plan, write_events
 from audiogenie.planning import apply_updates, refine
-from audiogenie.review import _scores, ask_audio, evaluate, speech_check
+from audiogenie.review import _scores, ask_audio, evaluate, requested_fade, speech_check
 from audiogenie.search import search
 from audiogenie.sound_effect import (
     SoundEffectExpert,
@@ -40,6 +40,116 @@ def samples(wav, duration=1, amplitude=0.1):
         -amplitude, amplitude, round(duration * 16000)
     )
     sf.write(wav, data, 16000, subtype="FLOAT")
+
+
+class EndingReview(TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
+        self.path = self.folder / "long.wav"
+        self.event = Event("bed", "sound_effect", 0, 10, "Rain fading out at the end.")
+        self.audio = np.random.default_rng(5).normal(0, 0.1, 160000).astype("float32")
+        self.audio[-16000:] *= np.linspace(1, 0, 16000)
+        self.rating = dict(
+            observations="Steady patter.",
+            feedback="Rain matches but there is no fade-out at the end.",
+            scores=dict(quality=0.8, alignment=0.7, aesthetics=0.8),
+            action="retry",
+        )
+        self.verdict = dict(
+            verdict="gradual_fade",
+            clean=True,
+            evidence="The sound recedes.",
+            confidence=0.9,
+        )
+
+    def rate(self, **kwargs):
+        sf.write(self.path, self.audio, 16000, subtype="FLOAT")
+        self.trace = []
+        services = mock.Mock()
+        services.listen.side_effect = [output(self.rating), output(self.verdict)]
+        return evaluate(
+            services,
+            self.event,
+            self.path,
+            [],
+            inputs={},
+            trace=self.trace,
+            folder=self.folder,
+            **kwargs,
+        )
+
+    def test_tail_has_measured_levels_without_the_full_review(self):
+        result = self.rate()
+        self.assertEqual(result["issues"], [])
+        self.assertEqual(result["scores"], self.rating["scores"])
+        self.assertEqual(result["action"], "retry")
+        self.assertTrue(result["fade_check"]["resolved"])
+        self.assertEqual(result["fade_check"]["offset"], 7)
+        self.assertNotIn(self.rating["feedback"], self.trace[1]["question"])
+        tail, rate = sf.read(self.trace[1]["wav"])
+        np.testing.assert_array_equal(tail, self.audio[-3 * rate :])
+        levels = 10 * np.log10(np.mean(tail.reshape(6, -1) ** 2, axis=1))
+        self.assertEqual(result["fade_check"]["levels_dbfs"], levels.round(1).tolist())
+        self.assertIn(str(levels.round(1).tolist()), self.trace[1]["question"])
+        self.assertEqual(result["fade_check"]["rate_hz"], 16000)
+
+    def test_no_tail_check_if_mono_listener_cannot_hear_the_fade(self):
+        stationary = np.random.default_rng(7).normal(0, 0.003, len(self.audio))
+        self.audio = np.column_stack((stationary + self.audio, stationary - self.audio))
+        self.assertNotIn("fade_check", self.rate())
+        self.assertEqual(len(self.trace), 1)
+
+    def test_requested_fade_excludes_negated_directions(self):
+        for cue in ("without a fade out", "do not fade out", "不要淡出"):
+            self.assertFalse(requested_fade(cue))
+        for cue in ("Fades out with the other tracks.", "fade-out", "渐弱。"):
+            self.assertTrue(requested_fade(cue))
+
+    def test_other_defects_and_layer_checks_are_never_overridden(self):
+        for kwargs in ({"texture_repair": True}, {"layer_plan": {"layers": []}}):
+            self.assertIn("reviewer_retry", self.rate(**kwargs)["issues"])
+            self.assertEqual(len(self.trace), 1)
+        for feedback in (
+            "Also missing the roof taps. No fade-out.",
+            "Too loud.",
+            "Noisy. No fade-out.",
+        ):
+            self.rating["feedback"] = feedback
+            self.assertEqual(self.rate()["issues"], ["reviewer_retry"])
+            self.assertEqual(len(self.trace), 1)
+        self.rating["feedback"] = "Rain does not fade out."
+        self.rating["scores"]["alignment"] = 0.6
+        self.assertIn("alignment", self.rate()["issues"])
+        self.assertEqual(len(self.trace), 1)
+
+    def test_cutoffs_and_unrequested_fades_skip_the_tail_review(self):
+        for goal in (
+            "Rain.",
+            "Rain without a fade-out.",
+            "Rain fading out then thunder.",
+        ):
+            self.event = Event("bed", "sound_effect", 0, 10, goal)
+            self.assertEqual(self.rate()["issues"], ["reviewer_retry"])
+            self.assertEqual(len(self.trace), 1)
+        self.event = Event("bed", "sound_effect", 0, 10, "Rain fading out.")
+        self.audio[-16000:] = 0
+        self.assertEqual(self.rate()["issues"], ["reviewer_retry"])
+        self.assertEqual(len(self.trace), 1)
+
+    def test_measured_decline_cannot_substitute_for_omni_confirmation(self):
+        for change in (
+            dict(confidence=0.5),
+            dict(verdict="reject"),
+            dict(clean=False),
+            dict(evidence=""),
+        ):
+            with mock.patch.dict(self.verdict, change):
+                result = self.rate()
+                self.assertIn("reviewer_retry", result["issues"])
+                self.assertIn("unconfirmed_fade", result["issues"])
+                self.assertFalse(result["fade_check"]["resolved"])
 
 
 class AudioSupervision(TestCase):

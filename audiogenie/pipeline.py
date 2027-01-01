@@ -147,6 +147,7 @@ class AudioGenieSystem:
         )
         ids = [event.id for event in unresolved]
         mixed = media.mix(segments, duration, self.out, video) if segments else {}
+        workers = getattr(self.services, "worker_models", {})
         write(
             self.out / "stage3_output.json",
             dict(
@@ -157,6 +158,7 @@ class AudioGenieSystem:
                     "text": text,
                 },
                 status=status,
+                worker_models=workers if isinstance(workers, dict) else {},
                 unresolved=ids,
                 fallback=fallback,
                 results=results,

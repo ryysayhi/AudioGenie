@@ -79,18 +79,20 @@ Wait for each worker's ready message. Loading weights from shared storage can ta
 
 ### Reusing environments and starting a group
 
-`AG_WORKER_ENV` selects a single absolute Conda prefix. Without it, `AG_ENVS` or a one-line path in `$PROJECT/.audiogenie-envs` selects the following directory layout. The two variables have priority over the file. Without any mapping the launcher uses the current Python on `PATH`.
+`AG_WORKER_ENV` selects one absolute Conda prefix for all workers in the command. Otherwise the launcher reads the environment directory from `AG_ENVS`, then from a one-line path in `$PROJECT/.audiogenie-envs`. Without any mapping it uses the current Python on `PATH`.
 
-| Subdirectory of `AG_ENVS` | Workers |
-| --- | --- |
-| `swift_qwen35` | listener, MMAudio |
-| `omnivoice` | CosyVoice2, FireRedTTS |
-| `bloom-tts` | MusicGen, InspireMusic, DiffRhythm |
-| `moescore` | AudioSR, AudioSep, Auffusion |
+| Workers | Worker guide subdirectory | Existing installation |
+| --- | --- | --- |
+| listener, MMAudio | `omni` | `swift_qwen35` |
+| CosyVoice2, FireRedTTS | `speech` | `omnivoice` |
+| MusicGen, InspireMusic, DiffRhythm | `music` | `bloom-tts` |
+| AudioSR, AudioSep, Auffusion | `effects` | `moescore` |
 
-If your environments follow this layout or all selected workers share one environment, you can start a group in one foreground process. Use this command in place of the individual launch commands.
+The launcher checks for an executable `bin/python` separately for each worker. Existing installation names take priority when both names are available. To start a group using the directories created by the worker guides, run the following from the checkout in place of the individual launch commands.
 
 ```bash
+unset AG_WORKER_ENV
+export AG_ENVS="$(cd .. && pwd -P)/envs"
 bash scripts/start.sh "listener=${LISTENER_GPU:?}" "MMAudio=${FOLEY_GPU:?}" "CosyVoice2=${SPEECH_GPU:?}"
 ```
 

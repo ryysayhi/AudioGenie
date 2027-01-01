@@ -13,6 +13,7 @@ from audiogenie.mix_supervision import (
     LOCAL_DUCK,
     MAX_BOOST,
     MAX_DUCK,
+    MAX_EFFECT_DUCK,
     MAX_TRUE_PEAK,
     Stem,
     _balance,
@@ -334,6 +335,84 @@ class MixSupervision(TestCase):
             gains.append(d["max_syllable_lift_db"])
         self.assertEqual(gains, [6, 9])
 
+    def test_dominant_effect_yields_only_during_masked_foreground_words(self):
+        rate = 16000
+        t = np.arange(3 * rate) / rate
+
+        def tone(frequency, amplitude):
+            x = amplitude * np.sin(2 * np.pi * frequency * t)
+            return np.stack([x, x], axis=1).astype("float32")
+
+        voice = tone(1200, 0.005)[rate // 2 : -rate // 2]
+        voice[rate // 2 : rate] = 0
+        fx = tone(1800, 0.6)
+        music = tone(400, 0.04)
+
+        def mix(kind):
+            stems = [
+                Stem(dict(id="chime", audio_type=kind), 0, fx.copy()),
+                Stem(dict(audio_type="music"), 0, music.copy()),
+                Stem(dict(audio_type="speech", volume_db=0), rate // 2, voice.copy()),
+            ]
+            out, (review,) = _balance(stems, fx.shape, rate)
+            np.testing.assert_array_equal(stems[0].pcm, fx)
+            np.testing.assert_array_equal(stems[1].pcm, music)
+            return out, review
+
+        old, baseline = mix("music")
+        new, decision = mix("sound_effect")
+        duck = decision["effect_duck"]
+        self.assertEqual(duck["id"], "chime")
+        self.assertEqual(duck["depth_db"], MAX_EFFECT_DUCK)
+        self.assertEqual(duck["windows"], [[0.5, 1.0], [1.5, 2.5]])
+        self.assertGreater(duck["midband_drop_db"], 6)
+        self.assertAlmostEqual(duck["before_margin_db"], baseline["after_margin_db"])
+        # The overall margin includes the unchanged, loud pause. Check the
+        # improvement on spoken blocks and preserve the pause sample for sample.
+        self.assertGreater(decision["after_margin_db"], baseline["after_margin_db"])
+        self.assertGreater(
+            decision["min_voiced_margin_db"], baseline["min_voiced_margin_db"] + 5
+        )
+        for part in (
+            slice(0, rate // 2),
+            slice(rate, rate * 3 // 2),
+            slice(-rate // 2, None),
+        ):
+            np.testing.assert_array_equal(new[part], old[part])
+        # Smooth onset in the first few samples despite immediate competition.
+        delta = np.abs(old - new)
+        self.assertLess(delta[rate // 2 : rate // 2 + 5].max(), delta.max() * 0.02)
+        # Only the named effect changes underneath the line.
+        center = slice(3 * rate // 4, 7 * rate // 8)
+        drop = 1 - 10 ** (-MAX_EFFECT_DUCK / 20)
+        np.testing.assert_allclose(
+            old[center] - new[center],
+            fx[center] * (10 ** (-MAX_DUCK / 20) * drop),
+            atol=1e-7,
+        )
+
+    def test_effect_duck_requires_isolation_and_a_dominant_speech_band_masker(self):
+        rate = 16000
+        voice = signal(rate, 0.005)
+        loud = signal(rate, 0.6)
+        fx = dict(audio_type="sound_effect")
+        for gain, others, options, overlap in (
+            (-12, [], {}, False),
+            (0, [Stem(dict(audio_type="music"), 0, loud.copy())], {}, False),
+            (0, [], dict(accepted=[]), False),
+            (0, [], {}, True),
+        ):
+            speech = dict(audio_type="speech", volume_db=gain)
+            stems = [
+                Stem(dict(fx, **options), 0, loud.copy()),
+                Stem(speech, 0, voice.copy()),
+                *others,
+            ]
+            if overlap:
+                stems.append(Stem(speech, 0, voice.copy()))
+            _, diagnostics = _balance(stems, voice.shape, rate)
+            self.assertTrue(all("effect_duck" not in d for d in diagnostics))
+
     def test_background_dialogue_preserves_distance(self):
         rate = 4000
         backing = signal(rate, 0.4)
@@ -411,6 +490,39 @@ class MixSupervision(TestCase):
         )
         self.assertIsNone(info["after"]["lufs"])
         self.assertEqual(info["master"]["gain_db"], 0)
+
+    def test_quiet_effect_lift_keeps_peak_timing_stereo_and_headroom(self):
+        sr = 48000
+        t = np.arange(sr * 3)
+        tone = 0.008 * np.sin(2 * np.pi * 400 * t / sr)
+        tone[[sr, 2 * sr]] = [0.78, -0.65]
+        raw = np.column_stack([tone, -tone]).astype("float32")
+        for kind in ("sound_effect", "music"):
+            with self.subTest(kind=kind):
+                path = self.folder / (kind + ".wav")
+                info = json.loads(
+                    render(
+                        [Stem(dict(audio_type=kind), 0, raw.copy())],
+                        len(raw),
+                        sr,
+                        path,
+                        supervised=True,
+                    ).read_text()
+                )
+                master = info["master"]
+                self.assertEqual("quiet_effect_lift" in master, kind == "sound_effect")
+                y, _ = sf.read(path)
+                self.assertEqual(np.argmax(abs(y[:, 0])), sr)
+                np.testing.assert_allclose(y[:, 0], -y[:, 1], atol=2e-7)
+                self.assertLessEqual(info["after"]["true_peak_dbtp"], MAX_TRUE_PEAK)
+                linear = raw * 10 ** (master["gain_db"] / 20)
+                np.testing.assert_allclose(
+                    y[[sr, 2 * sr]], linear[[sr, 2 * sr]], atol=2e-7
+                )
+                extra = 20 * np.log10(y[: sr // 2].std() / linear[: sr // 2].std())
+                self.assertAlmostEqual(
+                    extra, 4 if kind == "sound_effect" else 0, delta=0.1
+                )
 
     def test_effect_edges_are_smoothed_in_place_on_the_supervised_timeline(self):
         rate = 48000

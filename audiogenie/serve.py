@@ -31,11 +31,10 @@ def make_server(model, adapter, port):
         def do_GET(self):
             if self.path == "/health":
                 health = {"model": model, "ready": True}
-                if model == "listener":
-                    for key in ("model_name", "model_type"):
-                        value = getattr(adapter, key, None)
-                        if isinstance(value, str):
-                            health[key] = value
+                for key in ("model_name", "model_type"):
+                    value = getattr(adapter, key, None)
+                    if isinstance(value, str):
+                        health[key] = value
                 self.reply(200, health)
             else:
                 self.reply(404, {"error": "Unknown route"})
@@ -91,6 +90,8 @@ def main():
     )
     options = json.loads(args.options.read_text()) if args.options else {}
     adapter = factory(args.project.resolve(), args.device, **options)
+    if getattr(adapter, "model_name", None):
+        print(f"{args.name} checkpoint={adapter.model_name}", flush=True)
     if args.load_only:
         print(args.name, "loaded")
         return

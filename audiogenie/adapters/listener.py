@@ -5,11 +5,11 @@ import logging
 import os
 from pathlib import Path
 
+from ..media import LISTENER_RATE as RATE, listener_samples
 from ..tools import REVIEW_RETRY
 
 DEFAULT_MODEL = "Qwen3-Omni-30B-A3B-Instruct"
 SHARED_MODEL = Path("/dev/shm") / DEFAULT_MODEL
-RATE = 16_000
 WINDOW = 30 * RATE
 
 
@@ -167,12 +167,11 @@ class Listener:
     def listen(self, path, question):
         import soundfile as sf
         import numpy as np
-        from scipy.signal import resample_poly
 
         data, rate = sf.read(path, dtype="float32", always_2d=True)
         if not len(data) or not np.isfinite(data).all():
             raise ValueError("Empty or nonfinite audio for listener")
-        audio = resample_poly(data.mean(axis=1), RATE, rate)
+        audio = listener_samples(data, rate)
         parts = []
         for offset in range(0, len(audio), WINDOW):
             piece = audio[offset : offset + WINDOW]

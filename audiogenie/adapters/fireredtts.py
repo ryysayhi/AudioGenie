@@ -66,6 +66,8 @@ def _load_model(project, device):
 
 
 class FireRedTTSAdapter(SpeechAdapter):
+    model_name = "FireRedTTS"
+
     def __init__(self, project: Path, device: str, **options):
         super().__init__(project, options.get("speakers", {}))
         self.model = _load_model(self.project, device)

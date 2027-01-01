@@ -4,6 +4,7 @@ from contextlib import redirect_stdout
 import hashlib
 from io import StringIO
 import json
+import os
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -49,9 +50,28 @@ class WorkerSetupTests(unittest.TestCase):
         run.assert_not_called()
         output.assert_not_called()
         paths = self.assets("MusicGen")
-        self.assertIn("models/musicgen-small/model.safetensors", paths)
-        self.assertTrue(all(p.startswith("models/musicgen-small/") for p in paths))
+        self.assertIn("models/musicgen-large/pytorch_model.bin.index.json", paths)
+        self.assertEqual(len([p for p in paths if p.endswith(".bin")]), 2)
+        self.assertTrue(all(p.startswith("models/musicgen-large/") for p in paths))
         self.assertFalse(any(self.project.iterdir()))
+
+    def test_smaller_checkpoints_require_explicit_selection(self):
+        with patch.dict(
+            os.environ,
+            AG_MUSICGEN_MODEL="musicgen-small",
+            AG_INSPIREMUSIC_MODEL="InspireMusic-Base",
+        ):
+            paths = self.assets("MusicGen", "InspireMusic")
+            self.assertIn("models/musicgen-small/model.safetensors", paths)
+            self.assertIn(
+                "models/InspireMusic-Base/music_tokenizer_portable/model.pt", paths
+            )
+            self.assertFalse(
+                any("musicgen-large" in p or "InspireMusic-1.5B" in p for p in paths)
+            )
+        with patch.dict(os.environ, AG_MUSICGEN_MODEL="unknown"):
+            with self.assertRaisesRegex(ValueError, "AG_MUSICGEN_MODEL"):
+                self.assets("MusicGen")
 
     def test_selected_music_workers_have_independent_assets(self):
         song = self.assets("DiffRhythm")
@@ -59,6 +79,7 @@ class WorkerSetupTests(unittest.TestCase):
         self.assertIn("models/MuQ-MuLan-large/pytorch_model.bin", song)
         self.assertIn("models/xlm-roberta-base/model.safetensors", song)
         instrumental = self.assets("InspireMusic")
+        self.assertIn("models/InspireMusic-1.5B/llm.pt", instrumental)
         self.assertTrue(any("Matcha-TTS" in p for p in instrumental))
         self.assertTrue(any("music_tokenizer_portable" in p for p in instrumental))
         self.assertFalse(any("wavtokenizer/" in p for p in instrumental))

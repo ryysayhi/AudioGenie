@@ -92,6 +92,8 @@ def _collect(engine, batches):
 
 
 class CosyVoiceAdapter(SpeechAdapter):
+    model_name = "CosyVoice2-0.5B"
+
     def __init__(self, project: Path, device: str, **options):
         speakers = load_roles(project, options.get("speaker_file", ROLE_FILE))
         speakers.update(options.get("speakers", {}))
